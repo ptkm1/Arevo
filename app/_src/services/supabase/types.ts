@@ -258,6 +258,36 @@ export type Database = {
           },
         ]
       }
+      bot_profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          cidade: string | null
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          nome: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          cidade?: string | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          nome: string
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          cidade?: string | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          nome?: string
+        }
+        Relationships: []
+      }
       campeonatos: {
         Row: {
           arena_id: string | null
@@ -877,6 +907,33 @@ export type Database = {
         }
         Relationships: []
       }
+      user_push_tokens: {
+        Row: {
+          created_at: string
+          expo_push_token: string
+          id: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expo_push_token: string
+          id?: string
+          platform: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expo_push_token?: string
+          id?: string
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       post_comments: {
         Row: {
           content: string
@@ -943,33 +1000,44 @@ export type Database = {
       }
       posts: {
         Row: {
+          bot_id: string | null
           content: string
           created_at: string
           id: string
           image_url: string | null
           is_pinned: boolean | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
+          bot_id?: string | null
           content: string
           created_at?: string
           id?: string
           image_url?: string | null
           is_pinned?: boolean | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
+          bot_id?: string | null
           content?: string
           created_at?: string
           id?: string
           image_url?: string | null
           is_pinned?: boolean | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "posts_bot_id_fkey"
+            columns: ["bot_id"]
+            isOneToOne: false
+            referencedRelation: "bot_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {

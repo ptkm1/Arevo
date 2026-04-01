@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { router } from 'expo-router';
-import { User, HelpCircle, LogOut, ChevronRight, Bell } from 'lucide-react-native';
+import { User, HelpCircle, LogOut, ChevronRight, Bell, Newspaper } from 'lucide-react-native';
 import { useTheme } from '@/ui/ThemeProvider';
 
 export default function ProfileTabScreen(): JSX.Element {
@@ -59,6 +59,16 @@ export default function ProfileTabScreen(): JSX.Element {
               <View style={styles.menuLeft}>
                 <Bell color={tokens.colors.primary} size={18} />
                 <Text style={[styles.menuItemText, { color: tokens.colors.textStrong }]}>Notificações</Text>
+              </View>
+              <ChevronRight color={tokens.colors.textMuted} size={18} />
+            </View>
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity activeOpacity={0.85} style={styles.menuItem} onPress={() => router.push('/(tabs)/feed')}>
+            <View style={styles.menuRow}>
+              <View style={styles.menuLeft}>
+                <Newspaper color={tokens.colors.primary} size={18} />
+                <Text style={[styles.menuItemText, { color: tokens.colors.textStrong }]}>Feed da comunidade</Text>
               </View>
               <ChevronRight color={tokens.colors.textMuted} size={18} />
             </View>

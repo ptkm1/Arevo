@@ -36,7 +36,7 @@ export default function RegisterScreen(): JSX.Element {
     if (error) {
       Alert.alert('Erro', error.message ?? 'Não foi possível cadastrar');
     } else {
-      router.replace('/(tabs)/home');
+      router.replace('/(tabs)/feed');
     }
   };
 

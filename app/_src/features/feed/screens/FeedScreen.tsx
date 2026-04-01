@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { FeedComposer } from '../components/FeedComposer';
 import { FeedPostCard } from '../components/FeedPostCard';
 import { FeedActivityCard } from '../components/FeedActivityCard';
-import { useCommunityFeed } from '../hooks/useCommunityFeed';
+import { useCommunityFeed, type FeedActivity } from '../hooks/useCommunityFeed';
 
 export default function FeedScreen(): JSX.Element {
   const { user, loading: authLoading } = useAuth();
@@ -23,44 +23,40 @@ export default function FeedScreen(): JSX.Element {
     );
   }
 
-  if (!user) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <Text style={styles.title}>Entre na sua conta para acessar o feed.</Text>
-      </SafeAreaView>
+  const renderItem = ({ item }: { item: FeedActivity }) =>
+    item.type === 'post' ? (
+      <FeedPostCard activity={item} />
+    ) : (
+      <FeedActivityCard activity={item} />
     );
-  }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenTitle title="Feed da Comunidade" />
-      <View style={{ paddingHorizontal: 20 }}>
-      <FeedComposer onPostCreated={refetch} />
       {isLoading ? (
-        <ActivityIndicator style={{ marginTop: 32 }} size="large" color="#2563EB" />
-      ) : activities.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>
-            Sem atividades ainda. Siga atletas para acompanhar o que estão fazendo.
-          </Text>
-        </View>
+        <ActivityIndicator style={{ marginTop: 24 }} size="large" color="#2563EB" />
       ) : (
         <FlatList
           data={activities}
           keyExtractor={(item) => `${item.type}-${item.id}`}
-          renderItem={({ item }) =>
-            item.type === 'post' ? (
-              <FeedPostCard activity={item} />
-            ) : (
-              <FeedActivityCard activity={item} />
-            )
+          renderItem={renderItem}
+          ListHeaderComponent={
+            user ? <FeedComposer onPostCreated={() => refetch()} /> : null
+          }
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>
+                {user
+                  ? 'Nenhuma atividade ainda. Seja o primeiro a publicar!'
+                  : 'Entre na sua conta para publicar e interagir com curtidas e comentários.'}
+              </Text>
+            </View>
           }
           ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
       )}
-      </View>
     </SafeAreaView>
   );
 }
@@ -70,7 +66,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 16,
-    gap: 16,
     backgroundColor: '#F9FAFB',
   },
   center: {
@@ -80,14 +75,9 @@ const styles = StyleSheet.create({
     padding: 24,
     backgroundColor: '#FFFFFF',
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-  },
   listContent: {
     paddingBottom: 32,
+    flexGrow: 1,
   },
   empty: {
     marginTop: 32,
@@ -102,5 +92,3 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
 });
-
-

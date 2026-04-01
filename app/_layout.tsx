@@ -35,7 +35,7 @@ function RootLayoutNav() {
     if (!SKIP_AUTH_GUARD && !user && !inAuthGroup) {
       router.replace('/(auth)/login');
     } else if (user && inAuthGroup) {
-      router.replace('/(tabs)/home');
+      router.replace('/(tabs)/feed');
     }
   }, [user, loading, segments, router]);
 

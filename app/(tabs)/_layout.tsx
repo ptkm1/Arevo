@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
-import { Home, User, LogIn, MapPin, CalendarDays, Trophy } from 'lucide-react-native';
+import { Home, User, LogIn, MapPin, CalendarDays, Trophy, Newspaper } from 'lucide-react-native';
 import { useTheme } from '@/ui/ThemeProvider';
 
 export default function TabLayout(): JSX.Element {
@@ -9,6 +9,7 @@ export default function TabLayout(): JSX.Element {
 
   return (
     <Tabs
+      initialRouteName="feed"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: tokens.colors.primary,
@@ -25,6 +26,15 @@ export default function TabLayout(): JSX.Element {
         },
       }}
     >
+      <Tabs.Screen
+        name="feed"
+        options={{
+          title: 'Feed',
+          tabBarIcon: ({ color, size }) => (
+            <Newspaper size={size} color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="home"
         options={{

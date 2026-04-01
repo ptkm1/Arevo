@@ -11,7 +11,7 @@ export default function Index() {
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
-        router.replace("/(tabs)/home");
+        router.replace("/(tabs)/feed");
       }
     });
     return () => sub.subscription.unsubscribe();
@@ -26,11 +26,11 @@ export default function Index() {
   }
 
   if (SKIP_AUTH_GUARD) {
-    return <Redirect href="/(tabs)/home" />;
+    return <Redirect href="/(tabs)/feed" />;
   }
 
   return user ? (
-    <Redirect href="/(tabs)/home" />
+    <Redirect href="/(tabs)/feed" />
   ) : (
     <Redirect href="/(auth)/login" />
   );
