@@ -4,9 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { useTheme } from '@/ui/ThemeProvider';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 
 export default function HelpScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(tabs)/profile');
   const openWhatsApp = () => {
     Linking.openURL('https://wa.me/5571987647780');
   };
@@ -67,7 +69,12 @@ export default function HelpScreen(): JSX.Element {
   ];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
-      <ScreenTitle title="Central de Ajuda" subtitle="Encontre respostas para suas dúvidas sobre a plataforma" align="center" />
+      <ScreenTitle
+        title="Central de Ajuda"
+        subtitle="Encontre respostas para suas dúvidas sobre a plataforma"
+        align="left"
+        onBackPress={onBackPress}
+      />
       <ScrollView contentContainerStyle={[styles.container]}>
 
       <View style={styles.section}>

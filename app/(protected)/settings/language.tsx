@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useTheme } from '@/ui/ThemeProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function LanguageScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(tabs)/profile');
   const [lang, setLang] = useState<'pt' | 'en'>('pt');
 
   useEffect(() => {
@@ -20,7 +22,12 @@ export default function LanguageScreen(): JSX.Element {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
-      <ScreenTitle title="Idioma" subtitle="Selecione o idioma do app" align="center" />
+      <ScreenTitle
+        title="Idioma"
+        subtitle="Selecione o idioma do app"
+        align="left"
+        onBackPress={onBackPress}
+      />
       <View style={[styles.container]}>
         <View style={[styles.card, { backgroundColor: tokens.colors.bgSoft, borderColor: tokens.colors.stroke }]}>
           <View style={styles.segmentRow}>

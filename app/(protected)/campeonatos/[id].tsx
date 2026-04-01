@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   Calendar,
   MapPin,
   Phone,
@@ -29,6 +28,8 @@ import { ptBR } from 'date-fns/locale/pt-BR';
  
 import { isRegistrationOpen } from '@/lib/date';
 import TournamentRegistrationModal from '@/features/campeonatos/components/TournamentRegistrationModal';
+import { ScreenTitle } from '@/components/ScreenTitle';
+import { useTheme } from '@/ui/ThemeProvider';
 
 type Campeonato = Tables<'campeonatos'>;
 
@@ -42,6 +43,7 @@ interface Categoria {
 
 export default function TournamentDetailsScreen() {
   const router = useRouter();
+  const { tokens } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [tournament, setTournament] = useState<Campeonato | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -144,26 +146,26 @@ export default function TournamentDetailsScreen() {
   
 
   return (
-    <ScrollView style={styles.container}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <ArrowLeft color="#111827" size={20} />
-        <Text style={styles.backButtonText}>Voltar</Text>
-      </TouchableOpacity>
-
+    <View style={[styles.root, { backgroundColor: tokens.colors.bg }]}>
+      <ScreenTitle
+        title={tournament.nome}
+        onBackPress={() => router.back()}
+        align="left"
+        addTopInset
+        rightElement={
+          <View style={[styles.badge, { backgroundColor: tokens.colors.bgSoft }]}>
+            <Text style={[styles.badgeText, { color: tokens.colors.primary }]}>
+              {tournament.tipo_campeonato === 'fechado' ? 'Fechado' : 'Aberto'}
+            </Text>
+          </View>
+        }
+      />
+      <ScrollView style={styles.container}>
       {tournament.foto_capa_url && (
         <Image source={{ uri: tournament.foto_capa_url }} style={styles.coverImage} />
       )}
 
       <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{tournament.nome}</Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {tournament.tipo_campeonato === 'fechado' ? 'Fechado' : 'Aberto'}
-            </Text>
-          </View>
-        </View>
-
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <MapPin color="#6B7280" size={16} />
@@ -350,10 +352,14 @@ export default function TournamentDetailsScreen() {
         }}
       />
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -364,16 +370,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
   },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 8,
-  },
-  backButtonText: {
-    color: '#111827',
-    fontSize: 16,
-  },
   coverImage: {
     width: '100%',
     height: 200,
@@ -382,26 +378,12 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#111827',
-    flex: 1,
-  },
   badge: {
-    backgroundColor: '#EFF6FF',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
   },
   badgeText: {
-    color: '#1E3A8A',
     fontSize: 12,
     fontWeight: '600',
   },

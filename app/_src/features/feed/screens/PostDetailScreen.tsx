@@ -5,7 +5,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,9 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
 import { supabase } from '@/services/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 interface Author {
   nome: string;
@@ -213,12 +212,7 @@ export default function PostDetailScreen(): JSX.Element {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
-        <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
-            <ArrowLeft color="#111827" size={24} />
-          </Pressable>
-          <Text style={styles.topTitle}>Publicação</Text>
-        </View>
+        <ScreenTitle title="Publicação" onBackPress={() => router.back()} align="left" />
 
         <ScrollView
           style={styles.flex}
@@ -331,18 +325,6 @@ const styles = StyleSheet.create({
   muted: { color: '#6B7280', fontSize: 16 },
   backLink: { marginTop: 16 },
   backLinkText: { color: '#2563EB', fontWeight: '600' },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-  },
-  backBtn: { padding: 4 },
-  topTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
   scrollContent: { paddingBottom: 24 },
   postBlock: {
     backgroundColor: '#FFFFFF',

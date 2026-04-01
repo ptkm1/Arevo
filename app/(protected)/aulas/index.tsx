@@ -1,4 +1,5 @@
 import { ScreenTitle } from "@/components/ScreenTitle";
+import { useSubScreenBack } from "@/hooks/useSubScreenBack";
 import { useAuth } from "@/hooks/useAuth";
 import { classDateTimeSaoPaulo, getTodaySaoPaulo, normalizeYmd } from "@/lib/aulasSchedule";
 import { supabase } from "@/services/supabase/client";
@@ -48,6 +49,7 @@ export default function MyClassesScreen() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack();
   const [inscricoes, setInscricoes] = useState<InscricaoAulaItem[]>([]);
   const [faltasKeys, setFaltasKeys] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -481,7 +483,7 @@ export default function MyClassesScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: tokens.colors.bg }]}
     >
-      <ScreenTitle title="Minhas Aulas" />
+      <ScreenTitle title="Minhas Aulas" onBackPress={onBackPress} align="left" />
 
       {sections.length === 0 ? (
         <View style={styles.emptyContainer}>

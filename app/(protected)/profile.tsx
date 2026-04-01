@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, ActionSheetIOS, Modal } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,60 +10,124 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/services/supabase/client';
 import { useTheme } from '@/ui/ThemeProvider';
+import { focusedFieldInputStyles } from '@/ui/focusedFieldInputStyles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { Eye, EyeOff } from 'lucide-react-native';
+
+type ProfileFormState = {
+  nome: string;
+  nomeCompleto: string;
+  telefone: string;
+  cidade: string;
+  estado: string;
+  bio: string;
+  avatarUrl: string;
+  cpf: string;
+  dataNascimento: string;
+  genero: string;
+  generoCustom: string;
+  nivelJogabilidade: string;
+  apelidoCamisa: string;
+  tamanhoCamisa: string;
+  privacyAccepted: boolean;
+  imageConsentAccepted: boolean;
+  termsAccepted: boolean;
+};
+
+const emptyProfileForm = (): ProfileFormState => ({
+  nome: '',
+  nomeCompleto: '',
+  telefone: '',
+  cidade: '',
+  estado: '',
+  bio: '',
+  avatarUrl: '',
+  cpf: '',
+  dataNascimento: '',
+  genero: '',
+  generoCustom: '',
+  nivelJogabilidade: '',
+  apelidoCamisa: '',
+  tamanhoCamisa: '',
+  privacyAccepted: false,
+  imageConsentAccepted: false,
+  termsAccepted: false,
+});
+
+type PasswordFormState = {
+  current: string;
+  next: string;
+  confirm: string;
+  visible: { current: boolean; next: boolean; confirm: boolean };
+  errors: { current: string | null; next: string | null; confirm: string | null };
+  success: string | null;
+  saving: boolean;
+  focused: 'current' | 'next' | 'confirm' | null;
+};
+
+const emptyPasswordForm = (): PasswordFormState => ({
+  current: '',
+  next: '',
+  confirm: '',
+  visible: { current: false, next: false, confirm: false },
+  errors: { current: null, next: null, confirm: null },
+  success: null,
+  saving: false,
+  focused: null,
+});
+
+type ScreenUiState = {
+  loadingProfile: boolean;
+  savingProfile: boolean;
+  uploadingAvatar: boolean;
+  datePickerOpen: boolean;
+  tempBirthDate: Date | null;
+  emailModalOpen: boolean;
+  emailDraft: string;
+  savingEmail: boolean;
+};
+
+const initialScreenUi = (): ScreenUiState => ({
+  loadingProfile: true,
+  savingProfile: false,
+  uploadingAvatar: false,
+  datePickerOpen: false,
+  tempBirthDate: null,
+  emailModalOpen: false,
+  emailDraft: '',
+  savingEmail: false,
+});
+
+function passwordStrengthLabel(pw: string): 'Fraca' | 'Média' | 'Forte' | '' {
+  if (!pw) return '';
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/[0-9]/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+  if (score <= 1) return 'Fraca';
+  if (score === 2 || score === 3) return 'Média';
+  return 'Forte';
+}
 
 export default function ProfileScreen(): JSX.Element {
   const { user, signOut } = useAuth();
   const { tokens } = useTheme();
-  const [loadingProfile, setLoadingProfile] = useState(true);
+  const { onBackPress } = useSubScreenBack('/(tabs)/profile');
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const isEditing = !!edit;
 
-  const [nome, setNome] = useState('');
-  const [nomeCompleto, setNomeCompleto] = useState('');
-  const [telefone, setTelefone] = useState('');
-  const [cidade, setCidade] = useState('');
-  const [estado, setEstado] = useState('');
-  const [bio, setBio] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  
-  const [cpf, setCpf] = useState('');
-  const [dataNascimento, setDataNascimento] = useState('');
-  const [genero, setGenero] = useState('');
-  const [generoCustom, setGeneroCustom] = useState('');
-  const [nivelJogabilidade, setNivelJogabilidade] = useState('');
-  const [apelidoCamisa, setApelidoCamisa] = useState('');
-  const [tamanhoCamisa, setTamanhoCamisa] = useState('');
-  const [privacyAccepted, setPrivacyAccepted] = useState<boolean>(false);
-  const [imageConsentAccepted, setImageConsentAccepted] = useState<boolean>(false);
-  const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
-  
-  const [seguidores, setSeguidores] = useState<number>(0);
-  const [seguindo, setSeguindo] = useState<number>(0);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [tempBirthDate, setTempBirthDate] = useState<Date | null>(null);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [newEmail, setNewEmail] = useState('');
-  const [savingEmail, setSavingEmail] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [currentPasswordVisible, setCurrentPasswordVisible] = useState(false);
-  const [newPasswordVisible, setNewPasswordVisible] = useState(false);
-  const [confirmNewPasswordVisible, setConfirmNewPasswordVisible] = useState(false);
-  const [currentPasswordError, setCurrentPasswordError] = useState<string | null>(null);
-  const [newPasswordError, setNewPasswordError] = useState<string | null>(null);
-  const [confirmNewPasswordError, setConfirmNewPasswordError] = useState<string | null>(null);
-  const [passwordStrength, setPasswordStrength] = useState<'Fraca' | 'Média' | 'Forte' | ''>('');
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
-  const [currentFocused, setCurrentFocused] = useState(false);
-  const [newFocused, setNewFocused] = useState(false);
-  const [confirmFocused, setConfirmFocused] = useState(false);
+  const [profileForm, setProfileForm] = useState<ProfileFormState>(emptyProfileForm);
+  const [socialCounts, setSocialCounts] = useState({ seguidores: 0, seguindo: 0 });
+  const [passwordForm, setPasswordForm] = useState<PasswordFormState>(emptyPasswordForm);
+  const [screenUi, setScreenUi] = useState<ScreenUiState>(initialScreenUi);
+
+  const passwordStrength = useMemo(
+    () => passwordStrengthLabel(passwordForm.next),
+    [passwordForm.next],
+  );
 
   useFocusEffect(
     React.useCallback(() => {
@@ -76,22 +140,9 @@ export default function ProfileScreen(): JSX.Element {
     }, [])
   );
 
-  useEffect(() => {
-    const v = newPassword || '';
-    let score = 0;
-    if (v.length >= 6) score += 1;
-    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score += 1;
-    if (/[0-9]/.test(v)) score += 1;
-    if (/[^A-Za-z0-9]/.test(v)) score += 1;
-    if (!v) setPasswordStrength('');
-    else if (score <= 1) setPasswordStrength('Fraca');
-    else if (score === 2 || score === 3) setPasswordStrength('Média');
-    else setPasswordStrength('Forte');
-  }, [newPassword]);
-
   const loadProfile = useCallback(async () => {
     if (!user) return;
-    setLoadingProfile(true);
+    setScreenUi((u) => ({ ...u, loadingProfile: true }));
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -101,31 +152,35 @@ export default function ProfileScreen(): JSX.Element {
       if (error && error.code !== 'PGRST116') throw error;
 
       if (data) {
-        setNome(data.nome || '');
-        setNomeCompleto(data.nome_completo || '');
-        setTelefone(data.telefone || '');
-        setCidade(data.cidade || '');
-        setEstado(data.estado || '');
-        setBio(data.bio || '');
-        setAvatarUrl(data.avatar_url || '');
-        
-        setCpf(data.cpf || '');
-        setDataNascimento(data.data_nascimento || '');
-        setGenero(data.genero || '');
-        setGeneroCustom('');
-        if (data.genero && !['masculino','feminino','nao_informar','nao_binario'].includes(data.genero)) {
-          setGenero('autodescricao');
-          setGeneroCustom(data.genero);
+        let genero = data.genero || '';
+        let generoCustom = '';
+        if (genero && !['masculino', 'feminino', 'nao_informar', 'nao_binario'].includes(genero)) {
+          generoCustom = genero;
+          genero = 'autodescricao';
         }
-        setNivelJogabilidade(data.nivel_jogabilidade || '');
-        setApelidoCamisa(data.apelido_camisa || '');
-        setTamanhoCamisa(data.tamanho_camisa || '');
-        setPrivacyAccepted(!!data.privacy_accepted);
-        setImageConsentAccepted(!!data.image_consent_accepted);
-        setTermsAccepted(!!data.terms_accepted);
-        
-        setSeguidores(typeof data.seguidores === 'number' ? data.seguidores : 0);
-        setSeguindo(typeof data.seguindo === 'number' ? data.seguindo : 0);
+        setProfileForm({
+          nome: data.nome || '',
+          nomeCompleto: data.nome_completo || '',
+          telefone: data.telefone || '',
+          cidade: data.cidade || '',
+          estado: data.estado || '',
+          bio: data.bio || '',
+          avatarUrl: data.avatar_url || '',
+          cpf: data.cpf || '',
+          dataNascimento: data.data_nascimento || '',
+          genero,
+          generoCustom,
+          nivelJogabilidade: data.nivel_jogabilidade || '',
+          apelidoCamisa: data.apelido_camisa || '',
+          tamanhoCamisa: data.tamanho_camisa || '',
+          privacyAccepted: !!data.privacy_accepted,
+          imageConsentAccepted: !!data.image_consent_accepted,
+          termsAccepted: !!data.terms_accepted,
+        });
+        setSocialCounts({
+          seguidores: typeof data.seguidores === 'number' ? data.seguidores : 0,
+          seguindo: typeof data.seguindo === 'number' ? data.seguindo : 0,
+        });
       } else {
         const { error: insertError } = await supabase.from('profiles').insert({
           user_id: user.id,
@@ -138,12 +193,10 @@ export default function ProfileScreen(): JSX.Element {
         });
         if (insertError) throw insertError;
       }
-
-      
     } catch {
       Alert.alert('Erro', 'Não foi possível carregar o perfil');
     } finally {
-      setLoadingProfile(false);
+      setScreenUi((u) => ({ ...u, loadingProfile: false }));
     }
   }, [user]);
 
@@ -153,45 +206,51 @@ export default function ProfileScreen(): JSX.Element {
 
   async function handleSaveProfile() {
     if (!user) return;
-    setSaving(true);
+    setScreenUi((u) => ({ ...u, savingProfile: true }));
+    const f = profileForm;
     try {
       const requiredErrors: string[] = [];
-      if (!nomeCompleto) requiredErrors.push('Nome completo é obrigatório');
-      if (!nome) requiredErrors.push('Nome de perfil é obrigatório');
-      if (!dataNascimento) requiredErrors.push('Data de nascimento é obrigatória');
-      if (!genero) requiredErrors.push('Gênero é obrigatório');
-      if (genero === 'autodescricao' && !generoCustom.trim()) requiredErrors.push('Informe sua autodescrição de gênero');
-      if (!cidade) requiredErrors.push('Cidade é obrigatória');
-      if (!estado) requiredErrors.push('Estado é obrigatório');
-      if (!telefone) requiredErrors.push('Telefone é obrigatório');
-      if (!tamanhoCamisa) requiredErrors.push('Tamanho de camisa é obrigatório');
-      
-      if (apelidoCamisa && apelidoCamisa.length > 15) requiredErrors.push('Apelido na camisa deve ter no máximo 15 caracteres');
+      if (!f.nomeCompleto) requiredErrors.push('Nome completo é obrigatório');
+      if (!f.nome) requiredErrors.push('Nome de perfil é obrigatório');
+      if (!f.dataNascimento) requiredErrors.push('Data de nascimento é obrigatória');
+      if (!f.genero) requiredErrors.push('Gênero é obrigatório');
+      if (f.genero === 'autodescricao' && !f.generoCustom.trim()) {
+        requiredErrors.push('Informe sua autodescrição de gênero');
+      }
+      if (!f.cidade) requiredErrors.push('Cidade é obrigatória');
+      if (!f.estado) requiredErrors.push('Estado é obrigatório');
+      if (!f.telefone) requiredErrors.push('Telefone é obrigatório');
+      if (!f.tamanhoCamisa) requiredErrors.push('Tamanho de camisa é obrigatório');
+      if (f.apelidoCamisa && f.apelidoCamisa.length > 15) {
+        requiredErrors.push('Apelido na camisa deve ter no máximo 15 caracteres');
+      }
       if (requiredErrors.length) {
         Alert.alert('Corrija os campos', requiredErrors.join('\n'));
-        setSaving(false);
+        setScreenUi((u) => ({ ...u, savingProfile: false }));
         return;
       }
       const { error } = await supabase
         .from('profiles')
         .update({
-          nome: nome || null,
-          nome_completo: nomeCompleto || null,
-          telefone: telefone || null,
-          cidade: cidade || null,
-          estado: estado || null,
-          bio: bio || null,
-          avatar_url: avatarUrl || null,
-          cpf: cpf || null,
-          data_nascimento: dataNascimento || null,
-          genero: (genero === 'autodescricao' ? (generoCustom.trim() || null) : (genero || null)),
-          nivel_jogabilidade: nivelJogabilidade || null,
-          apelido_camisa: apelidoCamisa || null,
-          tamanho_camisa: tamanhoCamisa || null,
-          privacy_accepted: !!privacyAccepted,
-          image_consent_accepted: !!imageConsentAccepted,
-          terms_accepted: !!termsAccepted,
-          
+          nome: f.nome || null,
+          nome_completo: f.nomeCompleto || null,
+          telefone: f.telefone || null,
+          cidade: f.cidade || null,
+          estado: f.estado || null,
+          bio: f.bio || null,
+          avatar_url: f.avatarUrl || null,
+          cpf: f.cpf || null,
+          data_nascimento: f.dataNascimento || null,
+          genero:
+            f.genero === 'autodescricao'
+              ? f.generoCustom.trim() || null
+              : f.genero || null,
+          nivel_jogabilidade: f.nivelJogabilidade || null,
+          apelido_camisa: f.apelidoCamisa || null,
+          tamanho_camisa: f.tamanhoCamisa || null,
+          privacy_accepted: !!f.privacyAccepted,
+          image_consent_accepted: !!f.imageConsentAccepted,
+          terms_accepted: !!f.termsAccepted,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
@@ -201,7 +260,7 @@ export default function ProfileScreen(): JSX.Element {
     } catch (e: any) {
       Alert.alert('Erro', e?.message || 'Falha ao salvar perfil');
     } finally {
-      setSaving(false);
+      setScreenUi((u) => ({ ...u, savingProfile: false }));
     }
   }
 
@@ -250,7 +309,7 @@ export default function ProfileScreen(): JSX.Element {
   async function processAndUpload(uri: string, width: number, height: number) {
     if (!user) return;
     try {
-      setUploading(true);
+      setScreenUi((u) => ({ ...u, uploadingAvatar: true }));
       const side = Math.max(1, Math.min(width || 0, height || 0));
       const originX = Math.max(0, Math.floor(((width || side) - side) / 2));
       const originY = Math.max(0, Math.floor(((height || side) - side) / 2));
@@ -289,12 +348,12 @@ export default function ProfileScreen(): JSX.Element {
         .eq('user_id', user.id);
       if (updErr) throw updErr;
 
-      setAvatarUrl(publicUrl);
+      setProfileForm((p) => ({ ...p, avatarUrl: publicUrl }));
       Alert.alert('Sucesso', 'Foto atualizada');
     } catch (e: any) {
       Alert.alert('Erro', e?.message || 'Não foi possível atualizar a foto');
     } finally {
-      setUploading(false);
+      setScreenUi((u) => ({ ...u, uploadingAvatar: false }));
     }
   }
 
@@ -329,28 +388,30 @@ export default function ProfileScreen(): JSX.Element {
   }
   async function handleChangeEmail() {
     if (!user) return;
-    if (!newEmail || !newEmail.includes('@')) {
+    const draft = screenUi.emailDraft;
+    if (!draft || !draft.includes('@')) {
       Alert.alert('Email inválido', 'Informe um email válido');
       return;
     }
-    setSavingEmail(true);
+    setScreenUi((u) => ({ ...u, savingEmail: true }));
     try {
-      const { error } = await supabase.auth.updateUser({ email: newEmail });
+      const { error } = await supabase.auth.updateUser({ email: draft });
       if (error) throw error;
       Alert.alert('Verifique seu email', 'Enviamos um link para confirmar a alteração');
-      setShowEmailModal(false);
+      setScreenUi((u) => ({ ...u, emailModalOpen: false }));
     } catch (e: any) {
       Alert.alert('Erro', e?.message || 'Não foi possível alterar o email');
     } finally {
-      setSavingEmail(false);
+      setScreenUi((u) => ({ ...u, savingEmail: false }));
     }
   }
 
   function openBirthDatePicker() {
     const today = new Date();
     let initial: Date = new Date(2000, 0, 1);
-    if (dataNascimento) {
-      const parts = dataNascimento.split('-');
+    const dn = profileForm.dataNascimento;
+    if (dn) {
+      const parts = dn.split('-');
       if (parts.length === 3) {
         const y = Number(parts[0]);
         const m = Number(parts[1]) - 1;
@@ -360,8 +421,7 @@ export default function ProfileScreen(): JSX.Element {
       }
     }
     if (initial.getTime() > today.getTime()) initial = today;
-    setTempBirthDate(initial);
-    setShowDatePicker(true);
+    setScreenUi((u) => ({ ...u, tempBirthDate: initial, datePickerOpen: true }));
   }
 
   function formatDateYYYYMMDD(date: Date): string {
@@ -379,7 +439,7 @@ export default function ProfileScreen(): JSX.Element {
     );
   }
 
-  if (loadingProfile) {
+  if (screenUi.loadingProfile) {
     return (
       <SafeAreaView style={[styles.center, { backgroundColor: tokens.colors.bg }] }>
         <ActivityIndicator size="large" color={tokens.colors.primary} />
@@ -387,7 +447,7 @@ export default function ProfileScreen(): JSX.Element {
     );
   }
 
-  const displayName = nome || user.email?.split('@')[0] || 'Usuário';
+  const displayName = profileForm.nome || user.email?.split('@')[0] || 'Usuário';
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
@@ -396,14 +456,18 @@ export default function ProfileScreen(): JSX.Element {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.container]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={[styles.header]}>
-          <ScreenTitle title={isEditing ? 'Configurações do Perfil' : 'Perfil'} />
+          <ScreenTitle
+            title={isEditing ? 'Configurações do Perfil' : 'Perfil'}
+            onBackPress={onBackPress}
+            align="left"
+          />
         </View>
 
         <View style={styles.content}>
           <View style={styles.avatarContainer}>
             <View style={[styles.avatar, { backgroundColor: tokens.colors.primary }] }>
-              {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+              {profileForm.avatarUrl ? (
+                <Image source={{ uri: profileForm.avatarUrl }} style={styles.avatarImage} />
               ) : (
                 <Text style={[styles.avatarText, { color: tokens.colors.bg }]}>{initials}</Text>
               )}
@@ -412,8 +476,8 @@ export default function ProfileScreen(): JSX.Element {
               <>
                 <Text style={[styles.userName, { color: tokens.colors.textStrong }]}>{displayName}</Text>
                 <Text style={[styles.userEmail, { color: tokens.colors.textMuted }]}>{user.email}</Text>
-                <TouchableOpacity style={[styles.changePhotoBtn, { borderColor: tokens.colors.primary }]} onPress={showChangePhotoSheet} disabled={uploading}>
-                  <Text style={[styles.changePhotoText, { color: tokens.colors.primary }]}>{uploading ? 'Atualizando...' : 'Alterar foto'}</Text>
+                <TouchableOpacity style={[styles.changePhotoBtn, { borderColor: tokens.colors.primary }]} onPress={showChangePhotoSheet} disabled={screenUi.uploadingAvatar}>
+                  <Text style={[styles.changePhotoText, { color: tokens.colors.primary }]}>{screenUi.uploadingAvatar ? 'Atualizando...' : 'Alterar foto'}</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -422,26 +486,26 @@ export default function ProfileScreen(): JSX.Element {
           {isEditing ? (
             <View style={styles.editForm}>
               <Text style={styles.sectionTitle}>Informações Pessoais</Text>
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Nome" placeholderTextColor={tokens.colors.textMuted} value={nome} onChangeText={setNome} autoCapitalize="words" />
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Nome Completo" placeholderTextColor={tokens.colors.textMuted} value={nomeCompleto} onChangeText={setNomeCompleto} autoCapitalize="words" />
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Telefone" placeholderTextColor={tokens.colors.textMuted} value={telefone} onChangeText={setTelefone} keyboardType="phone-pad" />
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Cidade" placeholderTextColor={tokens.colors.textMuted} value={cidade} onChangeText={setCidade} autoCapitalize="words" />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Nome" placeholderTextColor={tokens.colors.textMuted} value={profileForm.nome} onChangeText={(t) => setProfileForm((p) => ({ ...p, nome: t }))} autoCapitalize="words" />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Nome Completo" placeholderTextColor={tokens.colors.textMuted} value={profileForm.nomeCompleto} onChangeText={(t) => setProfileForm((p) => ({ ...p, nomeCompleto: t }))} autoCapitalize="words" />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Telefone" placeholderTextColor={tokens.colors.textMuted} value={profileForm.telefone} onChangeText={(t) => setProfileForm((p) => ({ ...p, telefone: t }))} keyboardType="phone-pad" />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Cidade" placeholderTextColor={tokens.colors.textMuted} value={profileForm.cidade} onChangeText={(t) => setProfileForm((p) => ({ ...p, cidade: t }))} autoCapitalize="words" />
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Estado</Text>
-                {estado ? (
+                {profileForm.estado ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <TouchableOpacity
                       style={[
                         styles.smallBadge,
                         { borderColor: tokens.colors.primary, backgroundColor: tokens.colors.primary },
                       ]}
-                      onPress={() => setEstado('')}
+                      onPress={() => setProfileForm((p) => ({ ...p, estado: '' }))}
                     >
-                      <Text style={[styles.smallBadgeText, { color: tokens.colors.bg }]}>{estado}</Text>
+                      <Text style={[styles.smallBadgeText, { color: tokens.colors.bg }]}>{profileForm.estado}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.smallBadge, { borderColor: tokens.colors.stroke, backgroundColor: tokens.colors.bg }]}
-                      onPress={() => setEstado('')}
+                      onPress={() => setProfileForm((p) => ({ ...p, estado: '' }))}
                     >
                       <Text style={[styles.smallBadgeText, { color: tokens.colors.textStrong }]}>Alterar</Text>
                     </TouchableOpacity>
@@ -454,15 +518,15 @@ export default function ProfileScreen(): JSX.Element {
                         style={[
                           styles.smallBadge,
                           { borderColor: tokens.colors.stroke, backgroundColor: tokens.colors.bg },
-                          estado === uf && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
+                          profileForm.estado === uf && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
                         ]}
-                        onPress={() => setEstado(uf)}
+                        onPress={() => setProfileForm((p) => ({ ...p, estado: uf }))}
                       >
                         <Text
                           style={[
                             styles.smallBadgeText,
                             { color: tokens.colors.textStrong },
-                            estado === uf && { color: tokens.colors.bg },
+                            profileForm.estado === uf && { color: tokens.colors.bg },
                           ]}
                         >
                           {uf}
@@ -472,14 +536,14 @@ export default function ProfileScreen(): JSX.Element {
                   </View>
                 )}
               </View>
-              <TextInput style={[styles.input, styles.textArea, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Bio" placeholderTextColor={tokens.colors.textMuted} value={bio} onChangeText={setBio} multiline numberOfLines={4} />
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="URL da foto de perfil" placeholderTextColor={tokens.colors.textMuted} value={avatarUrl} onChangeText={setAvatarUrl} autoCapitalize="none" />
+              <TextInput style={[styles.input, styles.textArea, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Bio" placeholderTextColor={tokens.colors.textMuted} value={profileForm.bio} onChangeText={(t) => setProfileForm((p) => ({ ...p, bio: t }))} multiline numberOfLines={4} />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="URL da foto de perfil" placeholderTextColor={tokens.colors.textMuted} value={profileForm.avatarUrl} onChangeText={(t) => setProfileForm((p) => ({ ...p, avatarUrl: t }))} autoCapitalize="none" />
 
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="CPF" placeholderTextColor={tokens.colors.textMuted} value={cpf} onChangeText={setCpf} keyboardType="number-pad" />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="CPF" placeholderTextColor={tokens.colors.textMuted} value={profileForm.cpf} onChangeText={(t) => setProfileForm((p) => ({ ...p, cpf: t }))} keyboardType="number-pad" />
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Data de nascimento</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={styles.infoValue}>{dataNascimento || 'Selecionar data'}</Text>
+                  <Text style={styles.infoValue}>{profileForm.dataNascimento || 'Selecionar data'}</Text>
                   <TouchableOpacity style={[styles.smallBadge, { borderColor: tokens.colors.primary }]} onPress={openBirthDatePicker}>
                     <Text style={[styles.smallBadgeText, { color: tokens.colors.primary }]}>Escolher</Text>
                   </TouchableOpacity>
@@ -500,15 +564,21 @@ export default function ProfileScreen(): JSX.Element {
                       style={[
                         styles.smallBadge,
                         { borderColor: tokens.colors.stroke, backgroundColor: tokens.colors.bg },
-                        genero === opt.key && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
+                        profileForm.genero === opt.key && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
                       ]}
-                      onPress={() => { setGenero(opt.key); if (opt.key !== 'autodescricao') setGeneroCustom(''); }}
+                      onPress={() => {
+                        setProfileForm((p) => ({
+                          ...p,
+                          genero: opt.key,
+                          generoCustom: opt.key !== 'autodescricao' ? '' : p.generoCustom,
+                        }));
+                      }}
                     >
                       <Text
                         style={[
                           styles.smallBadgeText,
                           { color: tokens.colors.textStrong },
-                          genero === opt.key && { color: tokens.colors.bg },
+                          profileForm.genero === opt.key && { color: tokens.colors.bg },
                         ]}
                       >
                         {opt.label}
@@ -516,13 +586,13 @@ export default function ProfileScreen(): JSX.Element {
                     </TouchableOpacity>
                   ))}
                 </View>
-                {genero === 'autodescricao' && (
+                {profileForm.genero === 'autodescricao' && (
                 <TextInput
                   style={[styles.input, { marginTop: 12, backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]}
                   placeholder="Digite sua autodescrição de gênero"
                   placeholderTextColor={tokens.colors.textMuted}
-                  value={generoCustom}
-                  onChangeText={setGeneroCustom}
+                  value={profileForm.generoCustom}
+                  onChangeText={(t) => setProfileForm((p) => ({ ...p, generoCustom: t }))}
                 />
                 )}
               </View>
@@ -542,15 +612,15 @@ export default function ProfileScreen(): JSX.Element {
                       style={[
                         styles.smallBadge,
                         { borderColor: tokens.colors.stroke, backgroundColor: tokens.colors.bg },
-                        nivelJogabilidade === nivel && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
+                        profileForm.nivelJogabilidade === nivel && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
                       ]}
-                      onPress={() => setNivelJogabilidade(nivel)}
+                      onPress={() => setProfileForm((p) => ({ ...p, nivelJogabilidade: nivel }))}
                     >
                       <Text
                         style={[
                           styles.smallBadgeText,
                           { color: tokens.colors.textStrong },
-                          nivelJogabilidade === nivel && { color: tokens.colors.bg },
+                          profileForm.nivelJogabilidade === nivel && { color: tokens.colors.bg },
                         ]}
                       >
                         {nivel}
@@ -559,7 +629,7 @@ export default function ProfileScreen(): JSX.Element {
                   ))}
                 </View>
               </View>
-              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Apelido na camisa" placeholderTextColor={tokens.colors.textMuted} value={apelidoCamisa} onChangeText={setApelidoCamisa} maxLength={15} />
+              <TextInput style={[styles.input, { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong }]} placeholder="Apelido na camisa" placeholderTextColor={tokens.colors.textMuted} value={profileForm.apelidoCamisa} onChangeText={(t) => setProfileForm((p) => ({ ...p, apelidoCamisa: t }))} maxLength={15} />
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Tamanho da camisa</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -569,15 +639,15 @@ export default function ProfileScreen(): JSX.Element {
                       style={[
                         styles.smallBadge,
                         { borderColor: tokens.colors.stroke, backgroundColor: tokens.colors.bg },
-                        tamanhoCamisa === t && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
+                        profileForm.tamanhoCamisa === t && { backgroundColor: tokens.colors.primary, borderColor: tokens.colors.primary },
                       ]}
-                      onPress={() => setTamanhoCamisa(t)}
+                      onPress={() => setProfileForm((p) => ({ ...p, tamanhoCamisa: t }))}
                     >
                       <Text
                         style={[
                           styles.smallBadgeText,
                           { color: tokens.colors.textStrong },
-                          tamanhoCamisa === t && { color: tokens.colors.bg },
+                          profileForm.tamanhoCamisa === t && { color: tokens.colors.bg },
                         ]}
                       >
                         {t}
@@ -593,7 +663,7 @@ export default function ProfileScreen(): JSX.Element {
             <Text style={styles.infoLabel}>Email</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.infoValue}>{user.email}</Text>
-              <TouchableOpacity style={[styles.smallBadge, { borderColor: tokens.colors.primary }]} onPress={() => { setNewEmail(user.email ?? ''); setShowEmailModal(true); }}>
+              <TouchableOpacity style={[styles.smallBadge, { borderColor: tokens.colors.primary }]} onPress={() => { setScreenUi((u) => ({ ...u, emailDraft: user.email ?? '', emailModalOpen: true })); }}>
                 <Text style={[styles.smallBadgeText, { color: tokens.colors.primary }]}>Alterar</Text>
               </TouchableOpacity>
             </View>
@@ -605,138 +675,151 @@ export default function ProfileScreen(): JSX.Element {
 
             <View style={styles.inputWrapper}>
               <TextInput
-                style={[
-                  styles.inputWithIcon,
-                  { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong },
-                  currentFocused && { borderColor: tokens.colors.primary },
-                  currentFocused && (tokens.shadows?.soft || {}),
-                ]}
+                style={[styles.inputWithIcon, ...focusedFieldInputStyles(tokens, passwordForm.focused, 'current')]}
                 placeholder="Senha Atual"
                 placeholderTextColor={tokens.colors.textMuted}
-                value={currentPassword}
+                value={passwordForm.current}
                 onChangeText={(v) => {
-                  setCurrentPassword(v);
-                  setCurrentPasswordError(!v ? 'Informe sua senha atual' : null);
+                  setPasswordForm((p) => ({
+                    ...p,
+                    current: v,
+                    errors: { ...p.errors, current: !v ? 'Informe sua senha atual' : null },
+                  }));
                 }}
-                secureTextEntry={!currentPasswordVisible}
-                onFocus={() => setCurrentFocused(true)}
-                onBlur={() => setCurrentFocused(false)}
+                secureTextEntry={!passwordForm.visible.current}
+                onFocus={() => setPasswordForm((p) => ({ ...p, focused: 'current' }))}
+                onBlur={() => setPasswordForm((p) => ({ ...p, focused: null }))}
                 autoCapitalize="none"
               />
-              <TouchableOpacity style={styles.inputIconButton} onPress={() => setCurrentPasswordVisible((p) => !p)}>
-                {currentPasswordVisible ? (
+              <TouchableOpacity style={styles.inputIconButton} onPress={() => setPasswordForm((p) => ({ ...p, visible: { ...p.visible, current: !p.visible.current } }))}>
+                {passwordForm.visible.current ? (
                   <EyeOff color={tokens.colors.textMuted} size={20} />
                 ) : (
                   <Eye color={tokens.colors.textMuted} size={20} />
                 )}
               </TouchableOpacity>
             </View>
-            {!!currentPasswordError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{currentPasswordError}</Text>)}
+            {!!passwordForm.errors.current && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{passwordForm.errors.current}</Text>)}
 
             <View style={styles.inputWrapper}>
               <TextInput
-                style={[
-                  styles.inputWithIcon,
-                  { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong },
-                  newFocused && { borderColor: tokens.colors.primary },
-                  newFocused && (tokens.shadows?.soft || {}),
-                ]}
+                style={[styles.inputWithIcon, ...focusedFieldInputStyles(tokens, passwordForm.focused, 'next')]}
                 placeholder="Nova Senha"
                 placeholderTextColor={tokens.colors.textMuted}
-                value={newPassword}
+                value={passwordForm.next}
                 onChangeText={(v) => {
-                  setNewPassword(v);
-                  setNewPasswordError(!v ? 'Informe a nova senha' : (v.length < 6 ? 'A nova senha deve ter pelo menos 6 caracteres' : null));
+                  setPasswordForm((p) => ({
+                    ...p,
+                    next: v,
+                    errors: {
+                      ...p.errors,
+                      next: !v ? 'Informe a nova senha' : v.length < 6 ? 'A nova senha deve ter pelo menos 6 caracteres' : null,
+                      confirm: p.confirm && v !== p.confirm ? 'A confirmação não confere' : null,
+                    },
+                  }));
                 }}
-                secureTextEntry={!newPasswordVisible}
-                onFocus={() => setNewFocused(true)}
-                onBlur={() => setNewFocused(false)}
+                secureTextEntry={!passwordForm.visible.next}
+                onFocus={() => setPasswordForm((p) => ({ ...p, focused: 'next' }))}
+                onBlur={() => setPasswordForm((p) => ({ ...p, focused: null }))}
                 autoCapitalize="none"
               />
-              <TouchableOpacity style={styles.inputIconButton} onPress={() => setNewPasswordVisible((p) => !p)}>
-                {newPasswordVisible ? (
+              <TouchableOpacity style={styles.inputIconButton} onPress={() => setPasswordForm((p) => ({ ...p, visible: { ...p.visible, next: !p.visible.next } }))}>
+                {passwordForm.visible.next ? (
                   <EyeOff color={tokens.colors.textMuted} size={20} />
                 ) : (
                   <Eye color={tokens.colors.textMuted} size={20} />
                 )}
               </TouchableOpacity>
             </View>
-            {!!newPasswordError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{newPasswordError}</Text>)}
+            {!!passwordForm.errors.next && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{passwordForm.errors.next}</Text>)}
             {!!passwordStrength && (
               <Text style={[styles.strengthText, passwordStrength === 'Fraca' ? { color: tokens.colors.danger } : passwordStrength === 'Média' ? { color: tokens.colors.accent } : { color: tokens.colors.primary } ]}>Força da senha: {passwordStrength}</Text>
             )}
 
             <View style={styles.inputWrapper}>
               <TextInput
-                style={[
-                  styles.inputWithIcon,
-                  { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong },
-                  confirmFocused && { borderColor: tokens.colors.primary },
-                  confirmFocused && (tokens.shadows?.soft || {}),
-                ]}
+                style={[styles.inputWithIcon, ...focusedFieldInputStyles(tokens, passwordForm.focused, 'confirm')]}
                 placeholder="Confirmar Nova Senha"
                 placeholderTextColor={tokens.colors.textMuted}
-                value={confirmNewPassword}
+                value={passwordForm.confirm}
                 onChangeText={(v) => {
-                  setConfirmNewPassword(v);
-                  setConfirmNewPasswordError(v !== newPassword ? 'A confirmação não confere' : null);
+                  setPasswordForm((p) => ({
+                    ...p,
+                    confirm: v,
+                    errors: { ...p.errors, confirm: v !== p.next ? 'A confirmação não confere' : null },
+                  }));
                 }}
-                secureTextEntry={!confirmNewPasswordVisible}
-                onFocus={() => setConfirmFocused(true)}
-                onBlur={() => setConfirmFocused(false)}
+                secureTextEntry={!passwordForm.visible.confirm}
+                onFocus={() => setPasswordForm((p) => ({ ...p, focused: 'confirm' }))}
+                onBlur={() => setPasswordForm((p) => ({ ...p, focused: null }))}
                 autoCapitalize="none"
               />
-              <TouchableOpacity style={styles.inputIconButton} onPress={() => setConfirmNewPasswordVisible((p) => !p)}>
-                {confirmNewPasswordVisible ? (
+              <TouchableOpacity style={styles.inputIconButton} onPress={() => setPasswordForm((p) => ({ ...p, visible: { ...p.visible, confirm: !p.visible.confirm } }))}>
+                {passwordForm.visible.confirm ? (
                   <EyeOff color={tokens.colors.textMuted} size={20} />
                 ) : (
                   <Eye color={tokens.colors.textMuted} size={20} />
                 )}
               </TouchableOpacity>
             </View>
-            {!!confirmNewPasswordError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{confirmNewPasswordError}</Text>)}
+            {!!passwordForm.errors.confirm && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{passwordForm.errors.confirm}</Text>)}
 
-            {!!passwordSuccess && (<Text style={[styles.successText, { color: tokens.colors.primary }]}>{passwordSuccess}</Text>)}
+            {!!passwordForm.success && (<Text style={[styles.successText, { color: tokens.colors.primary }]}>{passwordForm.success}</Text>)}
 
             <View style={{ alignItems: 'center', marginTop: 8 }}>
               <TouchableOpacity
                 style={[
                   styles.primaryButton,
                   { backgroundColor: tokens.colors.primary, width: '100%' },
-                  (savingPassword || !currentPassword || !newPassword || newPassword.length < 6 || newPassword !== confirmNewPassword) && styles.buttonDisabled,
+                  (passwordForm.saving || !passwordForm.current || !passwordForm.next || passwordForm.next.length < 6 || passwordForm.next !== passwordForm.confirm) && styles.buttonDisabled,
                 ]}
                 onPress={async () => {
                   if (!user) return;
-                  if (!currentPassword) { setCurrentPasswordError('Informe sua senha atual'); return; }
-                  if (!newPassword) { setNewPasswordError('Informe a nova senha'); return; }
-                  if (newPassword.length < 6) { setNewPasswordError('A nova senha deve ter pelo menos 6 caracteres'); return; }
-                  if (newPassword !== confirmNewPassword) { setConfirmNewPasswordError('A confirmação não confere'); return; }
-                  setSavingPassword(true);
-                  setPasswordSuccess(null);
+                  const cur = passwordForm.current;
+                  const next = passwordForm.next;
+                  const conf = passwordForm.confirm;
+                  if (!cur) {
+                    setPasswordForm((p) => ({ ...p, errors: { ...p.errors, current: 'Informe sua senha atual' } }));
+                    return;
+                  }
+                  if (!next) {
+                    setPasswordForm((p) => ({ ...p, errors: { ...p.errors, next: 'Informe a nova senha' } }));
+                    return;
+                  }
+                  if (next.length < 6) {
+                    setPasswordForm((p) => ({ ...p, errors: { ...p.errors, next: 'A nova senha deve ter pelo menos 6 caracteres' } }));
+                    return;
+                  }
+                  if (next !== conf) {
+                    setPasswordForm((p) => ({ ...p, errors: { ...p.errors, confirm: 'A confirmação não confere' } }));
+                    return;
+                  }
+                  setPasswordForm((p) => ({ ...p, saving: true, success: null }));
                   try {
                     const email = user.email ?? '';
-                    const { error: signErr } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+                    const { error: signErr } = await supabase.auth.signInWithPassword({ email, password: cur });
                     if (signErr) {
-                      setCurrentPasswordError('Senha atual incorreta');
-                      setSavingPassword(false);
+                      setPasswordForm((p) => ({
+                        ...p,
+                        saving: false,
+                        errors: { ...p.errors, current: 'Senha atual incorreta' },
+                      }));
                       return;
                     }
-                    const { error } = await supabase.auth.updateUser({ password: newPassword });
+                    const { error } = await supabase.auth.updateUser({ password: next });
                     if (error) throw error;
-                    setPasswordSuccess('Senha atualizada com sucesso');
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setConfirmNewPassword('');
+                    setPasswordForm(() => ({
+                      ...emptyPasswordForm(),
+                      success: 'Senha atualizada com sucesso',
+                    }));
                   } catch (e: any) {
-                    setPasswordSuccess(null);
+                    setPasswordForm((p) => ({ ...p, saving: false, success: null }));
                     Alert.alert('Erro', e?.message || 'Não foi possível alterar a senha');
-                  } finally {
-                    setSavingPassword(false);
                   }
                 }}
-                disabled={savingPassword || !currentPassword || !newPassword || newPassword.length < 6 || newPassword !== confirmNewPassword}
+                disabled={passwordForm.saving || !passwordForm.current || !passwordForm.next || passwordForm.next.length < 6 || passwordForm.next !== passwordForm.confirm}
               >
-                {savingPassword ? (
+                {passwordForm.saving ? (
                   <ActivityIndicator color={tokens.colors.bg} />
                 ) : (
                   <Text style={[styles.primaryButtonText, { color: tokens.colors.bg }]}>Salvar nova senha</Text>
@@ -752,7 +835,7 @@ export default function ProfileScreen(): JSX.Element {
                 { backgroundColor: tokens.colors.bg, borderColor: tokens.colors.stroke },
               ]}
               onPress={() => { router.replace('/(tabs)/profile'); }}
-              disabled={saving}
+              disabled={screenUi.savingProfile}
             >
               <Text style={[styles.secondaryButtonText, { color: tokens.colors.textStrong }]}>Cancelar</Text>
             </TouchableOpacity>
@@ -760,12 +843,12 @@ export default function ProfileScreen(): JSX.Element {
               style={[
                 styles.primaryButton,
                 { backgroundColor: tokens.colors.primary },
-                saving && styles.buttonDisabled,
+                screenUi.savingProfile && styles.buttonDisabled,
               ]}
               onPress={handleSaveProfile}
-              disabled={saving}
+              disabled={screenUi.savingProfile}
             >
-              {saving ? (
+              {screenUi.savingProfile ? (
                 <ActivityIndicator color={tokens.colors.bg} />
               ) : (
                 <Text style={[styles.primaryButtonText, { color: tokens.colors.bg }]}>Salvar</Text>
@@ -775,18 +858,18 @@ export default function ProfileScreen(): JSX.Element {
             </View>
           ) : (
             <View style={styles.menu}>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Telefone</Text><Text style={styles.infoValue}>{telefone || 'Não informado'}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Cidade/Estado</Text><Text style={styles.infoValue}>{cidade && estado ? `${cidade}, ${estado}` : 'Não informado'}</Text></View>
-              {bio ? (<View style={styles.infoItem}><Text style={styles.infoLabel}>Bio</Text><Text style={styles.infoValue}>{bio}</Text></View>) : null}
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Telefone</Text><Text style={styles.infoValue}>{profileForm.telefone || 'Não informado'}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Cidade/Estado</Text><Text style={styles.infoValue}>{profileForm.cidade && profileForm.estado ? `${profileForm.cidade}, ${profileForm.estado}` : 'Não informado'}</Text></View>
+              {profileForm.bio ? (<View style={styles.infoItem}><Text style={styles.infoLabel}>Bio</Text><Text style={styles.infoValue}>{profileForm.bio}</Text></View>) : null}
               
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>CPF</Text><Text style={styles.infoValue}>{cpf || 'Não informado'}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Nascimento</Text><Text style={styles.infoValue}>{dataNascimento || 'Não informado'}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Gênero</Text><Text style={styles.infoValue}>{genero || 'Não informado'}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Nível</Text><Text style={styles.infoValue}>{nivelJogabilidade || 'Não informado'}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Camisa</Text><Text style={styles.infoValue}>{tamanhoCamisa || 'Não informado'} {apelidoCamisa ? `• "${apelidoCamisa}"` : ''}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>CPF</Text><Text style={styles.infoValue}>{profileForm.cpf || 'Não informado'}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Nascimento</Text><Text style={styles.infoValue}>{profileForm.dataNascimento || 'Não informado'}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Gênero</Text><Text style={styles.infoValue}>{profileForm.genero || 'Não informado'}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Nível</Text><Text style={styles.infoValue}>{profileForm.nivelJogabilidade || 'Não informado'}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Camisa</Text><Text style={styles.infoValue}>{profileForm.tamanhoCamisa || 'Não informado'} {profileForm.apelidoCamisa ? `• "${profileForm.apelidoCamisa}"` : ''}</Text></View>
               
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Seguidores</Text><Text style={styles.infoValue}>{seguidores}</Text></View>
-              <View style={styles.infoItem}><Text style={styles.infoLabel}>Seguindo</Text><Text style={styles.infoValue}>{seguindo}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Seguidores</Text><Text style={styles.infoValue}>{socialCounts.seguidores}</Text></View>
+              <View style={styles.infoItem}><Text style={styles.infoLabel}>Seguindo</Text><Text style={styles.infoValue}>{socialCounts.seguindo}</Text></View>
               
               <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/(protected)/help')}>
                 <Text style={styles.menuItemText}>Ajuda</Text>
@@ -800,47 +883,51 @@ export default function ProfileScreen(): JSX.Element {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-    <Modal transparent visible={showDatePicker} animationType="fade" onRequestClose={() => setShowDatePicker(false)}>
+    <Modal transparent visible={screenUi.datePickerOpen} animationType="fade" onRequestClose={() => setScreenUi((u) => ({ ...u, datePickerOpen: false }))}>
       <View style={styles.modalBackdrop}>
         <View style={styles.modalContent}>
           <DateTimePicker
-            value={tempBirthDate || new Date()}
+            value={screenUi.tempBirthDate || new Date()}
             mode="date"
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             maximumDate={new Date()}
             onChange={(event, d) => {
               if (Platform.OS === 'ios') {
-                if (d) setTempBirthDate(d);
+                if (d) setScreenUi((u) => ({ ...u, tempBirthDate: d }));
               } else {
                 if (event.type === 'set' && d) {
                   const today = new Date();
                   if (d.getTime() > today.getTime()) {
                     Alert.alert('Data inválida', 'A data não pode ser no futuro');
                   } else {
-                    setDataNascimento(formatDateYYYYMMDD(d));
+                    setProfileForm((p) => ({ ...p, dataNascimento: formatDateYYYYMMDD(d) }));
                   }
-                  setShowDatePicker(false);
+                  setScreenUi((u) => ({ ...u, datePickerOpen: false }));
                 } else {
-                  setShowDatePicker(false);
+                  setScreenUi((u) => ({ ...u, datePickerOpen: false }));
                 }
               }
             }}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
-            <TouchableOpacity style={[styles.smallBadge]} onPress={() => setShowDatePicker(false)}>
+            <TouchableOpacity style={[styles.smallBadge]} onPress={() => setScreenUi((u) => ({ ...u, datePickerOpen: false }))}>
               <Text style={styles.smallBadgeText}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.smallBadge, styles.smallBadgeActive]}
               onPress={() => {
-                if (!tempBirthDate) { setShowDatePicker(false); return; }
+                const td = screenUi.tempBirthDate;
+                if (!td) {
+                  setScreenUi((u) => ({ ...u, datePickerOpen: false }));
+                  return;
+                }
                 const today = new Date();
-                if (tempBirthDate.getTime() > today.getTime()) {
+                if (td.getTime() > today.getTime()) {
                   Alert.alert('Data inválida', 'A data não pode ser no futuro');
                   return;
                 }
-                setDataNascimento(formatDateYYYYMMDD(tempBirthDate));
-                setShowDatePicker(false);
+                setProfileForm((p) => ({ ...p, dataNascimento: formatDateYYYYMMDD(td) }));
+                setScreenUi((u) => ({ ...u, datePickerOpen: false }));
               }}
             >
               <Text style={[styles.smallBadgeText, styles.smallBadgeTextActive]}>Confirmar</Text>
@@ -849,17 +936,17 @@ export default function ProfileScreen(): JSX.Element {
         </View>
       </View>
     </Modal>
-    <Modal transparent visible={showEmailModal} animationType="fade" onRequestClose={() => setShowEmailModal(false)}>
+    <Modal transparent visible={screenUi.emailModalOpen} animationType="fade" onRequestClose={() => setScreenUi((u) => ({ ...u, emailModalOpen: false }))}>
       <View style={styles.modalBackdrop}>
         <View style={styles.modalContent}>
           <Text style={styles.title}>Alterar Email</Text>
-          <TextInput style={styles.input} placeholder="Novo email" value={newEmail} onChangeText={setNewEmail} autoCapitalize="none" keyboardType="email-address" />
+          <TextInput style={styles.input} placeholder="Novo email" value={screenUi.emailDraft} onChangeText={(t) => setScreenUi((u) => ({ ...u, emailDraft: t }))} autoCapitalize="none" keyboardType="email-address" />
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
-            <TouchableOpacity style={[styles.smallBadge]} onPress={() => setShowEmailModal(false)}>
+            <TouchableOpacity style={[styles.smallBadge]} onPress={() => setScreenUi((u) => ({ ...u, emailModalOpen: false }))}>
               <Text style={styles.smallBadgeText}>Cancelar</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.smallBadge, styles.smallBadgeActive]} onPress={handleChangeEmail} disabled={savingEmail}>
-              {savingEmail ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.smallBadgeText, styles.smallBadgeTextActive]}>Salvar</Text>}
+            <TouchableOpacity style={[styles.smallBadge, styles.smallBadgeActive]} onPress={handleChangeEmail} disabled={screenUi.savingEmail}>
+              {screenUi.savingEmail ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.smallBadgeText, styles.smallBadgeTextActive]}>Salvar</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -872,7 +959,7 @@ export default function ProfileScreen(): JSX.Element {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { flexGrow: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { paddingBottom: 4 },
   title: { fontSize: 28, fontWeight: 'bold' },
   sectionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
   subtitle: { fontSize: 13, marginBottom: 12 },

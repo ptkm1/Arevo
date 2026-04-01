@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Linking, Platform, Pressable, StyleSheet, Text, View, Switch } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useAuth } from '@/hooks/useAuth';
 import {
   getPushPermissionStatus,
@@ -16,6 +17,7 @@ import { Bell, Settings } from 'lucide-react-native';
 
 export default function ManageNotificationsScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(tabs)/profile');
   const { user } = useAuth();
   const [notifNews, setNotifNews] = useState(true);
   const [notifInfo, setNotifInfo] = useState(true);
@@ -55,7 +57,12 @@ export default function ManageNotificationsScreen(): JSX.Element {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
-      <ScreenTitle title="Gerenciar Notificações" subtitle="Escolha quais avisos deseja receber" align="center" />
+      <ScreenTitle
+        title="Gerenciar Notificações"
+        subtitle="Escolha quais avisos deseja receber"
+        align="left"
+        onBackPress={onBackPress}
+      />
       <View style={[styles.container]}>
         {Platform.OS !== 'web' ? (
           <View

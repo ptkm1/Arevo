@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, Touch
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Globe, Instagram, MapPin, Phone } from 'lucide-react-native';
+import { Globe, Instagram, MapPin, Phone } from 'lucide-react-native';
 import { supabase } from '@/services/supabase/client';
 import { Json } from '@/services/supabase/types';
 import { fetchUpcomingClassesForArena, type UpcomingArenaClass } from '@/lib/aulasSchedule';
@@ -94,13 +94,8 @@ export default function ArenaDetailsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
+      <ScreenTitle title={arena.nome} onBackPress={() => router.back()} align="left" />
       <ScrollView style={[styles.container, { backgroundColor: tokens.colors.bg }]}>
-      <Pressable style={styles.backButton} onPress={() => router.back()}>
-        <ArrowLeft color={tokens.colors.textStrong} size={20} />
-        <Text style={[styles.backButtonText, { color: tokens.colors.textStrong }]}>Voltar</Text>
-      </Pressable>
-
-      <ScreenTitle title={arena.nome} />
       <View style={styles.addressRow}>
         <MapPin size={16} color={tokens.colors.textMuted} />
         <Text style={[styles.address, { color: tokens.colors.textMuted }]}>{formattedAddress}</Text>
@@ -205,16 +200,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     color: '#6B7280',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-  backButtonText: {
-    color: '#111827',
-    fontSize: 15,
   },
   address: {
     marginTop: 8,

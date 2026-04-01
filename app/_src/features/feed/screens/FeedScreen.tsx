@@ -33,30 +33,32 @@ export default function FeedScreen(): JSX.Element {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScreenTitle title="Feed da Comunidade" />
-      {isLoading ? (
-        <ActivityIndicator style={{ marginTop: 24 }} size="large" color="#2563EB" />
-      ) : (
-        <FlatList
-          data={activities}
-          keyExtractor={(item) => `${item.type}-${item.id}`}
-          renderItem={renderItem}
-          ListHeaderComponent={
-            user ? <FeedComposer onPostCreated={() => refetch()} /> : null
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                {user
-                  ? 'Nenhuma atividade ainda. Seja o primeiro a publicar!'
-                  : 'Entre na sua conta para publicar e interagir com curtidas e comentários.'}
-              </Text>
-            </View>
-          }
-          ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+      <View style={styles.body}>
+        {isLoading ? (
+          <ActivityIndicator style={{ marginTop: 24 }} size="large" color="#2563EB" />
+        ) : (
+          <FlatList
+            data={activities}
+            keyExtractor={(item) => `${item.type}-${item.id}`}
+            renderItem={renderItem}
+            ListHeaderComponent={
+              user ? <FeedComposer onPostCreated={() => refetch()} /> : null
+            }
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>
+                  {user
+                    ? 'Nenhuma atividade ainda. Seja o primeiro a publicar!'
+                    : 'Entre na sua conta para publicar e interagir com curtidas e comentários.'}
+                </Text>
+              </View>
+            }
+            ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -64,9 +66,11 @@ export default function FeedScreen(): JSX.Element {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
     backgroundColor: '#F9FAFB',
+  },
+  body: {
+    flex: 1,
+    paddingHorizontal: 20,
   },
   center: {
     flex: 1,
@@ -77,6 +81,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 32,
+    paddingTop: 8,
     flexGrow: 1,
   },
   empty: {

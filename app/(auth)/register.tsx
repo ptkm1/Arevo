@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -19,6 +20,7 @@ import { useTheme } from '@/ui/ThemeProvider';
 
 export default function RegisterScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(auth)/login');
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +58,12 @@ export default function RegisterScreen(): JSX.Element {
         style={[styles.container]}
       >
       <View style={styles.content}>
-        <ScreenTitle title="Criar conta" subtitle="Preencha seus dados para começar" align="center" />
+        <ScreenTitle
+          title="Criar conta"
+          subtitle="Preencha seus dados para começar"
+          align="left"
+          onBackPress={onBackPress}
+        />
 
         <View style={styles.form}>
           <TextInput

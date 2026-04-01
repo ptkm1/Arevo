@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/ui/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 
 interface ArenaItem {
   id: string;
@@ -44,6 +45,7 @@ export default function ScheduleClassScreen() {
   const { user } = useAuth();
   const { arenaId } = useLocalSearchParams<{ arenaId?: string }>();
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(tabs)/aulas');
   
 
   const [arenas, setArenas] = useState<ArenaItem[]>([]);
@@ -478,7 +480,7 @@ export default function ScheduleClassScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
       <ScrollView style={[styles.container, { backgroundColor: tokens.colors.bg }]}>
-      <ScreenTitle title="Agendar Aula" />
+      <ScreenTitle title="Agendar Aula" onBackPress={onBackPress} align="left" />
         {selectedArenaId && arenas.length > 0 && (
           <View style={styles.selectedArenaRow}>
             <MapPin color={tokens.colors.primary} size={18} />

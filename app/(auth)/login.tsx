@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,61 +8,76 @@ import {
   Platform,
   ActivityIndicator,
   Image,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/hooks/useAuth';
- 
 import { supabase } from '@/services/supabase/client';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { StyleSheet } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useTheme } from '@/ui/ThemeProvider';
+import { focusedFieldInputStyles } from '@/ui/focusedFieldInputStyles';
 import { LinearGradient } from 'expo-linear-gradient';
+
+type LoginFormState = {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+  passwordVisible: boolean;
+  errors: { email: string | null; password: string | null; general: string | null };
+  focused: 'email' | 'password' | null;
+  submitting: boolean;
+};
+
+const initialLoginForm = (): LoginFormState => ({
+  email: '',
+  password: '',
+  rememberMe: true,
+  passwordVisible: false,
+  errors: { email: null, password: null, general: null },
+  focused: null,
+  submitting: false,
+});
 
 export default function LoginScreen() {
   const { tokens } = useTheme();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [generalError, setGeneralError] = useState<string | null>(null);
-  const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
+  const [form, setForm] = useState<LoginFormState>(initialLoginForm);
+  const rememberMeRef = useRef(form.rememberMe);
+  rememberMeRef.current = form.rememberMe;
   const { signIn } = useAuth();
 
   useEffect(() => {
     AsyncStorage.getItem('rememberMe').then((val) => {
-      setRememberMe(val === 'true');
+      setForm((p) => ({ ...p, rememberMe: val === 'true' }));
     });
   }, []);
 
   async function handleLogin() {
-    setEmailError(null);
-    setPasswordError(null);
-    setGeneralError(null);
+    const { email, password } = form;
+    const errors = { email: null as string | null, password: null as string | null, general: null as string | null };
 
     if (!email) {
-      setEmailError('Informe seu email');
+      errors.email = 'Informe seu email';
     } else if (!email.includes('@') || !email.includes('.')) {
-      setEmailError('Informe um email válido');
+      errors.email = 'Informe um email válido';
     }
 
     if (!password) {
-      setPasswordError('Informe sua senha');
+      errors.password = 'Informe sua senha';
     } else if (password.length < 6) {
-      setPasswordError('A senha deve ter pelo menos 6 caracteres');
+      errors.password = 'A senha deve ter pelo menos 6 caracteres';
     }
 
-    if (emailError || passwordError) return;
+    if (errors.email || errors.password) {
+      setForm((p) => ({ ...p, errors: { ...p.errors, ...errors } }));
+      return;
+    }
 
-    setIsLoading(true);
+    setForm((p) => ({ ...p, submitting: true, errors: { ...p.errors, general: null } }));
     const { error } = await signIn(email, password);
-    setIsLoading(false);
+    setForm((p) => ({ ...p, submitting: false }));
 
     if (error) {
       let errorMessage = 'Email ou senha inválidos';
@@ -74,14 +89,17 @@ export default function LoginScreen() {
       } else if (msg) {
         errorMessage = msg;
       }
-      setGeneralError(errorMessage);
+      setForm((p) => ({ ...p, errors: { ...p.errors, general: errorMessage } }));
     } else {
-      await AsyncStorage.setItem('rememberMe', rememberMe ? 'true' : 'false');
+      await AsyncStorage.setItem('rememberMe', rememberMeRef.current ? 'true' : 'false');
       const { data } = await supabase.auth.getSession();
       if (!data.session) {
         const { data: refreshed } = await supabase.auth.getSession();
         if (!refreshed.session) {
-          setGeneralError('Não foi possível validar a sessão');
+          setForm((p) => ({
+            ...p,
+            errors: { ...p.errors, general: 'Não foi possível validar a sessão' },
+          }));
           return;
         }
       }
@@ -89,141 +107,145 @@ export default function LoginScreen() {
     }
   }
 
-  
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[styles.container]}
       >
-      <LinearGradient colors={[tokens.colors.bgSoft, tokens.colors.bg]} style={styles.gradient} />
-      <View style={styles.content}>
-        <View style={styles.logoBlock}>
-          <Image
-            source={{ uri: 'https://arevo.app.br/assets/logo-arevo-CPchNmc0.png' }}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityLabel="Arevo"
-          />
-          <Text style={[styles.loginSubtitle, { color: tokens.colors.textMuted }]}>Entre na sua conta</Text>
-        </View>
-
-        <View style={styles.form}>
-          <TextInput
-            style={[
-              styles.input,
-              { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong },
-              emailFocused && { borderColor: tokens.colors.primary },
-              emailFocused && (tokens.shadows?.soft || {}),
-            ]}
-            placeholder="Email"
-            placeholderTextColor={tokens.colors.textMuted}
-            value={email}
-            onChangeText={(v) => {
-              setEmail(v);
-              if (!v) {
-                setEmailError('Informe seu email');
-              } else if (!v.includes('@') || !v.includes('.')) {
-                setEmailError('Informe um email válido');
-              } else {
-                setEmailError(null);
-              }
-            }}
-            onFocus={() => setEmailFocused(true)}
-            onBlur={() => setEmailFocused(false)}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {!!emailError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{emailError}</Text>)}
-
-          <View style={styles.inputWrapper}>
-            <TextInput
-              style={[
-                styles.inputWithIcon,
-                { backgroundColor: tokens.colors.bgMuted, borderColor: tokens.colors.stroke, color: tokens.colors.textStrong },
-                passwordFocused && { borderColor: tokens.colors.primary },
-                passwordFocused && (tokens.shadows?.soft || {}),
-              ]}
-              placeholder="Senha"
-              placeholderTextColor={tokens.colors.textMuted}
-              value={password}
-              onChangeText={(v) => {
-                setPassword(v);
-                if (!v) {
-                  setPasswordError('Informe sua senha');
-                } else if (v.length < 6) {
-                  setPasswordError('A senha deve ter pelo menos 6 caracteres');
-                } else {
-                  setPasswordError(null);
-                }
-              }}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={() => setPasswordFocused(false)}
+        <LinearGradient colors={[tokens.colors.bgSoft, tokens.colors.bg]} style={styles.gradient} />
+        <View style={styles.content}>
+          <View style={styles.logoBlock}>
+            <Image
+              source={{ uri: 'https://arevo.app.br/assets/logo-arevo-CPchNmc0.png' }}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityLabel="Arevo"
             />
+            <Text style={[styles.loginSubtitle, { color: tokens.colors.textMuted }]}>Entre na sua conta</Text>
+          </View>
+
+          <View style={styles.form}>
+            <TextInput
+              style={[styles.input, ...focusedFieldInputStyles(tokens, form.focused, 'email')]}
+              placeholder="Email"
+              placeholderTextColor={tokens.colors.textMuted}
+              value={form.email}
+              onChangeText={(v) => {
+                setForm((p) => {
+                  let emailErr: string | null = null;
+                  if (!v) emailErr = 'Informe seu email';
+                  else if (!v.includes('@') || !v.includes('.')) emailErr = 'Informe um email válido';
+                  return {
+                    ...p,
+                    email: v,
+                    errors: { ...p.errors, email: emailErr },
+                  };
+                });
+              }}
+              onFocus={() => setForm((p) => ({ ...p, focused: 'email' }))}
+              onBlur={() => setForm((p) => ({ ...p, focused: null }))}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {!!form.errors.email && (
+              <Text style={[styles.errorText, { color: tokens.colors.danger }]}>{form.errors.email}</Text>
+            )}
+
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={[styles.inputWithIcon, ...focusedFieldInputStyles(tokens, form.focused, 'password')]}
+                placeholder="Senha"
+                placeholderTextColor={tokens.colors.textMuted}
+                value={form.password}
+                onChangeText={(v) => {
+                  setForm((p) => {
+                    let passwordErr: string | null = null;
+                    if (!v) passwordErr = 'Informe sua senha';
+                    else if (v.length < 6) passwordErr = 'A senha deve ter pelo menos 6 caracteres';
+                    return {
+                      ...p,
+                      password: v,
+                      errors: { ...p.errors, password: passwordErr },
+                    };
+                  });
+                }}
+                secureTextEntry={!form.passwordVisible}
+                autoCapitalize="none"
+                onFocus={() => setForm((p) => ({ ...p, focused: 'password' }))}
+                onBlur={() => setForm((p) => ({ ...p, focused: null }))}
+              />
+              <TouchableOpacity
+                style={styles.inputIconButton}
+                onPress={() => setForm((p) => ({ ...p, passwordVisible: !p.passwordVisible }))}
+                activeOpacity={0.7}
+              >
+                {form.passwordVisible ? (
+                  <EyeOff color={tokens.colors.textMuted} size={20} />
+                ) : (
+                  <Eye color={tokens.colors.textMuted} size={20} />
+                )}
+              </TouchableOpacity>
+            </View>
+            {!!form.errors.password && (
+              <Text style={[styles.errorText, { color: tokens.colors.danger }]}>{form.errors.password}</Text>
+            )}
+
             <TouchableOpacity
-              style={styles.inputIconButton}
-              onPress={() => setShowPassword((v) => !v)}
-              activeOpacity={0.7}
+              activeOpacity={0.8}
+              style={[
+                styles.button,
+                { backgroundColor: tokens.colors.primary },
+                form.submitting && styles.buttonDisabled,
+                tokens.shadows?.soft || {},
+              ]}
+              onPress={handleLogin}
+              disabled={form.submitting}
             >
-              {showPassword ? (
-                <EyeOff color={tokens.colors.textMuted} size={20} />
+              {form.submitting ? (
+                <ActivityIndicator color={tokens.colors.bg} />
               ) : (
-                <Eye color={tokens.colors.textMuted} size={20} />
+                <Text style={[styles.buttonText, { color: tokens.colors.bg }]}>Entrar</Text>
               )}
             </TouchableOpacity>
-          </View>
-          {!!passwordError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{passwordError}</Text>)}
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[styles.button, { backgroundColor: tokens.colors.primary }, isLoading && styles.buttonDisabled, (tokens.shadows?.soft || {})]}
-            onPress={handleLogin}
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <ActivityIndicator color={tokens.colors.bg} />
-            ) : (
-              <Text style={[styles.buttonText, { color: tokens.colors.bg }]}>Entrar</Text>
+            <View style={styles.rememberRow}>
+              <TouchableOpacity
+                style={styles.checkbox}
+                onPress={() => setForm((p) => ({ ...p, rememberMe: !p.rememberMe }))}
+              >
+                <View
+                  style={[
+                    styles.checkboxBox,
+                    { borderColor: tokens.colors.primary, backgroundColor: tokens.colors.bg },
+                    form.rememberMe && { backgroundColor: tokens.colors.primary },
+                  ]}
+                />
+              </TouchableOpacity>
+              <Text style={[styles.rememberText, { color: tokens.colors.text }]}>Manter logado</Text>
+            </View>
+
+            {!!form.errors.general && (
+              <Text style={[styles.errorText, { color: tokens.colors.danger }]}>{form.errors.general}</Text>
             )}
-          </TouchableOpacity>
 
-          
-
-          <View style={styles.rememberRow}>
-            <TouchableOpacity
-              style={styles.checkbox}
-              onPress={() => setRememberMe((v) => !v)}
-            >
-              <View style={[styles.checkboxBox, { borderColor: tokens.colors.primary, backgroundColor: tokens.colors.bg }, rememberMe && { backgroundColor: tokens.colors.primary }]} />
+            <TouchableOpacity style={styles.linkButton} onPress={() => router.push('/(auth)/forgot-password')}>
+              <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Esqueci minha senha</Text>
             </TouchableOpacity>
-            <Text style={[styles.rememberText, { color: tokens.colors.text }]}>Manter logado</Text>
+
+            <TouchableOpacity style={styles.linkButton} onPress={() => router.replace('/register')}>
+              <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Não tem uma conta? Cadastre-se</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.linkButton}
+              onPress={() => Linking.openURL('https://arevo.app.br/politica-privacidade')}
+            >
+              <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Política de Privacidade</Text>
+            </TouchableOpacity>
           </View>
-
-          {!!generalError && (<Text style={[styles.errorText, { color: tokens.colors.danger }]}>{generalError}</Text>)}
-
-          <TouchableOpacity
-            style={styles.linkButton}
-            onPress={() => router.push('/(auth)/forgot-password')}
-          >
-            <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Esqueci minha senha</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.linkButton} onPress={() => router.replace('/register')}>
-            <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Não tem uma conta? Cadastre-se</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.linkButton}
-            onPress={() => Linking.openURL('https://arevo.app.br/politica-privacidade')}
-          >
-            <Text style={[styles.linkText, { color: tokens.colors.primary }]}>Política de Privacidade</Text>
-          </TouchableOpacity>
         </View>
-      </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

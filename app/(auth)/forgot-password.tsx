@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useTheme } from '@/ui/ThemeProvider';
 import { supabase } from '@/services/supabase/client';
 import { router } from 'expo-router';
@@ -9,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 export default function ForgotPasswordScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(auth)/login');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [generalMsg, setGeneralMsg] = useState<string | null>(null);
@@ -46,7 +48,13 @@ export default function ForgotPasswordScreen(): JSX.Element {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
         <LinearGradient colors={[tokens.colors.bgSoft, tokens.colors.bg]} style={styles.gradient} />
         <View style={styles.content}>
-          <ScreenTitle title="Recuperar senha" subtitle="Informe seu e-mail e enviaremos um link para redefinir sua senha." align="center" transparent />
+          <ScreenTitle
+            title="Recuperar senha"
+            subtitle="Informe seu e-mail e enviaremos um link para redefinir sua senha."
+            align="left"
+            transparent
+            onBackPress={onBackPress}
+          />
 
           <View style={styles.form}>
           <TextInput

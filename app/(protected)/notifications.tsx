@@ -1,6 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useTheme } from '@/ui/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ interface NotificationRow {
 
 export default function NotificationsScreen(): JSX.Element {
   const { tokens } = useTheme();
+  const { onBackPress } = useSubScreenBack('/(tabs)/profile');
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<NotificationRow[]>([]);
@@ -41,7 +43,12 @@ export default function NotificationsScreen(): JSX.Element {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
-      <ScreenTitle title="Notificações" subtitle="Mensagens e atualizações da sua conta" align="center" />
+      <ScreenTitle
+        title="Notificações"
+        subtitle="Mensagens e atualizações da sua conta"
+        align="left"
+        onBackPress={onBackPress}
+      />
       <View style={[styles.container]}>
         <View style={[styles.card, { backgroundColor: tokens.colors.bgSoft, borderColor: tokens.colors.stroke }] }>
           {loading ? (

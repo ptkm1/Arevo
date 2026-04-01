@@ -8,9 +8,8 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Calendar, Clock, MapPin, Users } from 'lucide-react-native';
+import { Calendar, Clock, MapPin, Users } from 'lucide-react-native';
 import { supabase } from '@/services/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
@@ -18,6 +17,7 @@ import { ptBR } from 'date-fns/locale/pt-BR';
  
 import { useTheme } from '@/ui/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenTitle } from '@/components/ScreenTitle';
 
 interface Aula {
   id: string;
@@ -55,7 +55,6 @@ export default function ClassDetailsScreen(): JSX.Element {
   const { aulaId } = useLocalSearchParams<{ aulaId: string }>();
   const { user } = useAuth();
   const { tokens } = useTheme();
-  const insets = useSafeAreaInsets();
   const [aula, setAula] = useState<Aula | null>(null);
   const [inscricoes, setInscricoes] = useState<Inscricao[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,18 +167,9 @@ export default function ClassDetailsScreen(): JSX.Element {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.colors.bg }}>
+      <ScreenTitle title={aula.titulo} onBackPress={() => router.back()} align="left" />
       <ScrollView style={[styles.container, { backgroundColor: tokens.colors.bg }] }>
-      <TouchableOpacity style={[styles.backButton, { paddingTop: insets.top }]} onPress={() => router.back()}>
-        <ArrowLeft color={tokens.colors.textStrong} size={20} />
-        <Text style={[styles.backButtonText, { color: tokens.colors.textStrong }]}>Voltar</Text>
-      </TouchableOpacity>
-
       <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: tokens.colors.textStrong }]}>{aula.titulo}</Text>
-          
-        </View>
-
         <View style={styles.section}>
           <View style={styles.infoItem}>
             <Calendar color={tokens.colors.primary} size={20} />
@@ -300,30 +290,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
   },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 8,
-  },
-  backButtonText: {
-    color: '#111827',
-    fontSize: 16,
-  },
   content: {
     padding: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#111827',
-    flex: 1,
   },
   section: {
     marginBottom: 32,
