@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Linking, Platform, Pressable, StyleSheet, Text, View, Switch } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useAuth } from '@/hooks/useAuth';
 import {
   getPushPermissionStatus,
+  isExpoRemotePushRuntimeSupported,
   registerForExpoPushTokenAsync,
+  requestPushPermissionsAsync,
   syncExpoPushTokenToSupabase,
   type PushPermissionStatus,
 } from '@/services/push/pushNotifications';
@@ -39,7 +40,7 @@ export default function ManageNotificationsScreen(): JSX.Element {
 
   const onRequestSystemPush = async () => {
     if (Platform.OS === 'web') return;
-    await Notifications.requestPermissionsAsync();
+    await requestPushPermissionsAsync();
     await refreshPushPermission();
     if (!user) return;
     const token = await registerForExpoPushTokenAsync();
@@ -75,8 +76,17 @@ export default function ManageNotificationsScreen(): JSX.Element {
               <Bell color={tokens.colors.primary} size={18} />
               <Text style={[styles.headerLabel, { color: tokens.colors.textStrong }]}>Push no telemóvel</Text>
             </View>
-            <Text style={[styles.hint, { color: tokens.colors.textMuted }]}>{pushStatusLabel}</Text>
-            {pushPermission !== 'granted' ? (
+            {!isExpoRemotePushRuntimeSupported() ? (
+              <Text style={[styles.hint, { color: tokens.colors.textMuted }]}>
+                No Expo Go para Android, o push remoto não está disponível (SDK 53+). Gera um development
+                build com{' '}
+                <Text style={{ fontWeight: '700' }}>npx expo run:android</Text> ou EAS Build para testar
+                notificações.
+              </Text>
+            ) : (
+              <Text style={[styles.hint, { color: tokens.colors.textMuted }]}>{pushStatusLabel}</Text>
+            )}
+            {isExpoRemotePushRuntimeSupported() && pushPermission !== 'granted' ? (
               <Pressable
                 onPress={onRequestSystemPush}
                 style={({ pressed }) => [
@@ -87,7 +97,7 @@ export default function ManageNotificationsScreen(): JSX.Element {
                 <Text style={[styles.primaryBtnText, { color: tokens.colors.bg }]}>Pedir permissão</Text>
               </Pressable>
             ) : null}
-            {pushPermission === 'denied' ? (
+            {isExpoRemotePushRuntimeSupported() && pushPermission === 'denied' ? (
               <Pressable
                 onPress={() => Linking.openSettings()}
                 style={({ pressed }) => [

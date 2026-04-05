@@ -1,24 +1,55 @@
-import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { supabase } from '@/services/supabase/client';
 
-if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
-  });
+type NotificationsModule = typeof import('expo-notifications');
+
+let notificationsLoadPromise: Promise<NotificationsModule | null> | null = null;
+let handlerInstalled = false;
+
+/**
+ * No Expo Go + Android (SDK 53+), push remoto foi removido; importar `expo-notifications`
+ * executa efeitos que geram erro. Em development build / standalone, funciona.
+ */
+export function isExpoRemotePushRuntimeSupported(): boolean {
+  if (Platform.OS === 'web') return false;
+  if (Constants.appOwnership === 'expo' && Platform.OS === 'android') return false;
+  return true;
+}
+
+async function loadNotificationsModule(): Promise<NotificationsModule | null> {
+  if (!isExpoRemotePushRuntimeSupported()) return null;
+  if (!notificationsLoadPromise) {
+    notificationsLoadPromise = (async () => {
+      try {
+        const Notifications = await import('expo-notifications');
+        if (!handlerInstalled) {
+          handlerInstalled = true;
+          Notifications.setNotificationHandler({
+            handleNotification: async () => ({
+              shouldPlaySound: true,
+              shouldSetBadge: true,
+              shouldShowBanner: true,
+              shouldShowList: true,
+            }),
+          });
+        }
+        return Notifications;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return notificationsLoadPromise;
 }
 
 export type PushPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 export async function ensureDefaultAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return;
   await Notifications.setNotificationChannelAsync('default', {
     name: 'Padrão',
     importance: Notifications.AndroidImportance.DEFAULT,
@@ -29,10 +60,19 @@ export async function ensureDefaultAndroidChannel(): Promise<void> {
 
 export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
   if (Platform.OS === 'web') return 'undetermined';
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return 'undetermined';
   const { status } = await Notifications.getPermissionsAsync();
   if (status === 'granted') return 'granted';
   if (status === 'denied') return 'denied';
   return 'undetermined';
+}
+
+export async function requestPushPermissionsAsync(): Promise<boolean> {
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return false;
+  const { status } = await Notifications.requestPermissionsAsync();
+  return status === 'granted';
 }
 
 function resolveEasProjectId(): string | undefined {
@@ -42,12 +82,13 @@ function resolveEasProjectId(): string | undefined {
   );
 }
 
-/** Obtém o token Expo Push (válido em build com EAS / Expo Go no dispositivo físico). */
+/** Obtém o token Expo Push (development build / loja; não no Expo Go Android). */
 export async function registerForExpoPushTokenAsync(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
-  if (!Device.isDevice) {
-    return null;
-  }
+  if (!Device.isDevice) return null;
+
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return null;
 
   await ensureDefaultAndroidChannel();
 
@@ -57,9 +98,7 @@ export async function registerForExpoPushTokenAsync(): Promise<string | null> {
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
-  if (finalStatus !== 'granted') {
-    return null;
-  }
+  if (finalStatus !== 'granted') return null;
 
   const projectId = resolveEasProjectId();
   if (!projectId) {
@@ -93,3 +132,6 @@ export async function syncExpoPushTokenToSupabase(
 
   return { error: error ? new Error(error.message) : null };
 }
+
+/** Para efeitos que precisam do módulo (listeners, cold start). */
+export { loadNotificationsModule };

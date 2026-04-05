@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
 import {
+  loadNotificationsModule,
   registerForExpoPushTokenAsync,
   syncExpoPushTokenToSupabase,
 } from '@/services/push/pushNotifications';
@@ -41,22 +41,29 @@ export function PushNotificationsRegistrar(): null {
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
-    let active = true;
+    let cancelled = false;
+    let sub: { remove: () => void } | undefined;
 
-    Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (!active || !response) return;
-      const data = response.notification.request.content.data as Record<string, unknown>;
-      openNotificationDeepLink(router, data);
-    });
+    (async () => {
+      const Notifications = await loadNotificationsModule();
+      if (cancelled || !Notifications) return;
 
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as Record<string, unknown>;
-      openNotificationDeepLink(router, data);
-    });
+      const last = await Notifications.getLastNotificationResponseAsync();
+      if (!cancelled && last) {
+        const data = last.notification.request.content.data as Record<string, unknown>;
+        openNotificationDeepLink(router, data);
+      }
+      if (cancelled) return;
+
+      sub = Notifications.addNotificationResponseReceivedListener((response) => {
+        const data = response.notification.request.content.data as Record<string, unknown>;
+        openNotificationDeepLink(router, data);
+      });
+    })();
 
     return () => {
-      active = false;
-      sub.remove();
+      cancelled = true;
+      sub?.remove();
     };
   }, [router]);
 
