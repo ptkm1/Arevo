@@ -1,10 +1,10 @@
 import { ScrollView, StyleSheet, View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useTheme } from '@/ui/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { Bell } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
 import { HeroSection } from '../components/HeroSection/HeroSection';
 import { ArenaSearchSection } from '../components/ArenaSearchSection';
 import { AgendaHighlights } from '../components/AgendaHighlights';

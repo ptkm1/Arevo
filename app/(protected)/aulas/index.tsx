@@ -2,6 +2,7 @@ import { ScreenTitle } from "@/components/ScreenTitle";
 import { useSubScreenBack } from "@/hooks/useSubScreenBack";
 import { useAuth } from "@/hooks/useAuth";
 import { classDateTimeSaoPaulo, getTodaySaoPaulo, normalizeYmd } from "@/lib/aulasSchedule";
+import { cancelClassReminderForEnrollment } from "@/services/notifications/classReminderLocal";
 import { supabase } from "@/services/supabase/client";
 import { useTheme } from "@/ui/ThemeProvider";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -358,6 +359,12 @@ export default function MyClassesScreen() {
   const handleCancel = async (inscricao: InscricaoAulaItem) => {
     if (!user) return;
     if (isPastEnrollment(inscricao)) return;
+    const clearClassReminder = () => {
+      const aid = inscricao.aulas?.id;
+      if (aid) {
+        void cancelClassReminderForEnrollment(user.id, aid, normalizeYmd(inscricao.data_aula));
+      }
+    };
     try {
       setBusyCancelId(inscricao.id);
       const dateStr = inscricao.data_aula.includes("T")
@@ -405,6 +412,7 @@ export default function MyClassesScreen() {
       setInscricoes((list) => list.filter((i) => i.id !== inscricao.id));
 
       if (!existing || existing.length === 0) {
+        clearClassReminder();
         Alert.alert("Cancelado", "Sua inscrição foi cancelada.");
         setRefreshing(true);
         await loadInscricoes();
@@ -422,6 +430,7 @@ export default function MyClassesScreen() {
           }
         ).rpc("cancel_inscricao", { inscricao_id: inscricao.id });
         if (!rpcErr) {
+          clearClassReminder();
           Alert.alert("Cancelado", "Sua inscrição foi cancelada.");
           setRefreshing(true);
           await loadInscricoes();
@@ -454,6 +463,7 @@ export default function MyClassesScreen() {
       }
 
       void deletedRows;
+      clearClassReminder();
       Alert.alert("Cancelado", "Sua inscrição foi cancelada.");
       setRefreshing(true);
       await loadInscricoes();

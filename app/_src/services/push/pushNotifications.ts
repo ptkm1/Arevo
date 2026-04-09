@@ -5,12 +5,45 @@ import { supabase } from '@/services/supabase/client';
 
 type NotificationsModule = typeof import('expo-notifications');
 
-let notificationsLoadPromise: Promise<NotificationsModule | null> | null = null;
+let nativeNotificationsPromise: Promise<NotificationsModule | null> | null = null;
 let handlerInstalled = false;
 
+function installNotificationHandler(Notifications: NotificationsModule): void {
+  if (handlerInstalled) return;
+  handlerInstalled = true;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+}
+
 /**
- * No Expo Go + Android (SDK 53+), push remoto foi removido; importar `expo-notifications`
- * executa efeitos que geram erro. Em development build / standalone, funciona.
+ * Carrega `expo-notifications` só onde o runtime suporta o módulo nativo.
+ * No Expo Go + Android (SDK 53+) **não** importamos o pacote — o import dispara erro no LogBox.
+ */
+export async function getNativeNotificationsModule(): Promise<NotificationsModule | null> {
+  if (!isExpoRemotePushRuntimeSupported()) return null;
+  if (!nativeNotificationsPromise) {
+    nativeNotificationsPromise = (async () => {
+      try {
+        const Notifications = await import('expo-notifications');
+        installNotificationHandler(Notifications);
+        return Notifications;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return nativeNotificationsPromise;
+}
+
+/**
+ * false na web e no Expo Go Android (SDK 53+): aí o `expo-notifications` não deve ser importado
+ * (push remoto, permissões nativas e lembretes locais precisam de development build / loja).
  */
 export function isExpoRemotePushRuntimeSupported(): boolean {
   if (Platform.OS === 'web') return false;
@@ -18,37 +51,16 @@ export function isExpoRemotePushRuntimeSupported(): boolean {
   return true;
 }
 
-async function loadNotificationsModule(): Promise<NotificationsModule | null> {
+async function loadNotificationsModuleForRemotePush(): Promise<NotificationsModule | null> {
   if (!isExpoRemotePushRuntimeSupported()) return null;
-  if (!notificationsLoadPromise) {
-    notificationsLoadPromise = (async () => {
-      try {
-        const Notifications = await import('expo-notifications');
-        if (!handlerInstalled) {
-          handlerInstalled = true;
-          Notifications.setNotificationHandler({
-            handleNotification: async () => ({
-              shouldPlaySound: true,
-              shouldSetBadge: true,
-              shouldShowBanner: true,
-              shouldShowList: true,
-            }),
-          });
-        }
-        return Notifications;
-      } catch {
-        return null;
-      }
-    })();
-  }
-  return notificationsLoadPromise;
+  return getNativeNotificationsModule();
 }
 
 export type PushPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 export async function ensureDefaultAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  const Notifications = await loadNotificationsModule();
+  const Notifications = await getNativeNotificationsModule();
   if (!Notifications) return;
   await Notifications.setNotificationChannelAsync('default', {
     name: 'Padrão',
@@ -60,19 +72,56 @@ export async function ensureDefaultAndroidChannel(): Promise<void> {
 
 export async function getPushPermissionStatus(): Promise<PushPermissionStatus> {
   if (Platform.OS === 'web') return 'undetermined';
-  const Notifications = await loadNotificationsModule();
+  const Notifications = await getNativeNotificationsModule();
   if (!Notifications) return 'undetermined';
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status === 'granted') return 'granted';
-  if (status === 'denied') return 'denied';
+  const perm = await Notifications.getPermissionsAsync();
+  if (perm.granted || perm.status === 'granted') return 'granted';
+  if (perm.status === 'denied') return 'denied';
   return 'undetermined';
 }
 
-export async function requestPushPermissionsAsync(): Promise<boolean> {
-  const Notifications = await loadNotificationsModule();
+/**
+ * Verifica se já há permissão; se não, chama o diálogo nativo (Android POST_NOTIFICATIONS / iOS).
+ * Se o utilizador tiver marcado "não voltar a perguntar", `canAskAgain === false` e não há popup.
+ */
+export async function ensureNotificationPermissionAsync(
+  preloaded?: NonNullable<Awaited<ReturnType<typeof getNativeNotificationsModule>>>,
+): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const Notifications = preloaded ?? (await getNativeNotificationsModule());
   if (!Notifications) return false;
-  const { status } = await Notifications.requestPermissionsAsync();
-  return status === 'granted';
+
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted || current.status === 'granted') return true;
+  if (
+    Platform.OS === 'ios' &&
+    current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+  ) {
+    return true;
+  }
+
+  if (current.canAskAgain === false) return false;
+
+  const next = await Notifications.requestPermissionsAsync({
+    ios: {
+      allowAlert: true,
+      allowBadge: true,
+      allowSound: true,
+    },
+  });
+
+  if (next.granted || next.status === 'granted') return true;
+  if (
+    Platform.OS === 'ios' &&
+    next.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export async function requestPushPermissionsAsync(): Promise<boolean> {
+  return ensureNotificationPermissionAsync();
 }
 
 function resolveEasProjectId(): string | undefined {
@@ -87,18 +136,13 @@ export async function registerForExpoPushTokenAsync(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
   if (!Device.isDevice) return null;
 
-  const Notifications = await loadNotificationsModule();
+  const Notifications = await loadNotificationsModuleForRemotePush();
   if (!Notifications) return null;
 
   await ensureDefaultAndroidChannel();
 
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let finalStatus = existing;
-  if (existing !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== 'granted') return null;
+  const allowed = await ensureNotificationPermissionAsync(Notifications);
+  if (!allowed) return null;
 
   const projectId = resolveEasProjectId();
   if (!projectId) {
@@ -133,5 +177,7 @@ export async function syncExpoPushTokenToSupabase(
   return { error: error ? new Error(error.message) : null };
 }
 
-/** Para efeitos que precisam do módulo (listeners, cold start). */
-export { loadNotificationsModule };
+/** Listeners de resposta / cold start (só onde push remoto é suportado). */
+export async function loadNotificationsModule(): Promise<NotificationsModule | null> {
+  return loadNotificationsModuleForRemotePush();
+}

@@ -13,6 +13,8 @@ import { useTheme } from '@/ui/ThemeProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { useSubScreenBack } from '@/hooks/useSubScreenBack';
+import { scheduleClassReminderForEnrollment } from '@/services/notifications/classReminderLocal';
+import { recordTrainingEnrollmentAndEvaluateMilestones } from '@/services/notifications/trainingEngagementNotifications';
 
 interface ArenaItem {
   id: string;
@@ -376,6 +378,19 @@ export default function ScheduleClassScreen() {
           debugLog('rpc:subscribe_experimental:response', { status: rpcStatus, statusText: rpcStatusText, error: rpcErr?.message, data: rpcData });
           if (!rpcErr) {
             setScheduledByClass((prev) => ({ ...prev, [originalId]: true }));
+            void recordTrainingEnrollmentAndEvaluateMilestones(user.id, originalId, targetDate);
+            const ar = arenas.find((x) => x.id === arenaId);
+            if (ar) {
+              void scheduleClassReminderForEnrollment({
+                userId: user.id,
+                aulaId: originalId,
+                dataAulaYmd: targetDate,
+                titulo: aula.titulo,
+                horario: String(aula.horario),
+                arenaNome: ar.nome,
+                arenaCidade: ar.endereco_cidade,
+              });
+            }
             Alert.alert('Sucesso', 'Aula agendada com sucesso!');
             setBusyEnrollId(null);
             return;
@@ -411,6 +426,19 @@ export default function ScheduleClassScreen() {
         return;
       }
       setScheduledByClass((prev) => ({ ...prev, [originalId]: true }));
+      void recordTrainingEnrollmentAndEvaluateMilestones(user.id, originalId, targetDate);
+      const ar = arenas.find((x) => x.id === arenaId);
+      if (ar) {
+        void scheduleClassReminderForEnrollment({
+          userId: user.id,
+          aulaId: originalId,
+          dataAulaYmd: targetDate,
+          titulo: aula.titulo,
+          horario: String(aula.horario),
+          arenaNome: ar.nome,
+          arenaCidade: ar.endereco_cidade,
+        });
+      }
       Alert.alert('Sucesso', 'Aula agendada com sucesso!');
       setBusyEnrollId(null);
     } catch (e: any) {

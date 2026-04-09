@@ -1,8 +1,11 @@
 import { createContext, PropsWithChildren, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { makeRedirectUri, AuthRequest } from 'expo-auth-session';
 import { AuthError, Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/services/supabase/client';
+import { cancelAllClassRemindersForUser } from '@/services/notifications/classReminderLocal';
+import { clearTrainingEngagementForUser } from '@/services/notifications/trainingEngagementNotifications';
 
 interface AuthContextValue {
   user: User | null;
@@ -124,6 +127,12 @@ export function AuthProvider({ children }: PropsWithChildren): JSX.Element {
   };
 
   const signOut = async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const uid = sessionData.session?.user?.id;
+    if (uid && Platform.OS !== 'web') {
+      await cancelAllClassRemindersForUser(uid);
+      await clearTrainingEngagementForUser(uid);
+    }
     await supabase.auth.signOut();
   };
 

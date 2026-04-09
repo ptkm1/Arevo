@@ -21,7 +21,7 @@ export default function RootLayout() {
 
   return (
     <AppProviders>
-      <StatusBar style="auto" hidden={false} translucent={false} />
+      <StatusBar style="dark" hidden={false} translucent={false} />
       <RootLayoutNav />
     </AppProviders>
   );

@@ -11,6 +11,8 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Calendar, Clock, MapPin, Users } from 'lucide-react-native';
 import { supabase } from '@/services/supabase/client';
+import { cancelClassReminderForEnrollment } from '@/services/notifications/classReminderLocal';
+import { normalizeYmd } from '@/lib/aulasSchedule';
 import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
@@ -256,6 +258,14 @@ export default function ClassDetailsScreen(): JSX.Element {
                     .eq('id', myEnrollmentId)
                     .eq('user_id', user?.id || '');
                   if (error) throw error;
+                  const dateYmd = normalizeYmd(
+                    (myEnrollmentDate && myEnrollmentDate.includes('T'))
+                      ? myEnrollmentDate.split('T')[0]
+                      : (myEnrollmentDate || aula.data),
+                  );
+                  if (user?.id) {
+                    void cancelClassReminderForEnrollment(user.id, aula.id, dateYmd);
+                  }
                   Alert.alert('Cancelado', 'Sua inscrição foi cancelada.');
                   setMyEnrollmentId(null);
                   loadInscricoes(aula.id);

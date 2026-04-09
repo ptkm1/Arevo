@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Linking, Platform, Pressable, StyleSheet, Text, View, Switch } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View, Switch } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { useSubScreenBack } from '@/hooks/useSubScreenBack';
 import { useAuth } from '@/hooks/useAuth';
+import { scheduleTestLocalNotificationInSeconds } from '@/services/notifications/playReminderLocal';
+import { resyncClassRemindersFromStorageForUser } from '@/services/notifications/classReminderLocal';
+import { syncTrainingEngagementNotifications } from '@/services/notifications/trainingEngagementNotifications';
 import {
   getPushPermissionStatus,
   isExpoRemotePushRuntimeSupported,
@@ -38,6 +42,34 @@ export default function ManageNotificationsScreen(): JSX.Element {
     refreshPushPermission();
   }, [refreshPushPermission]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web' || !user) return;
+      void refreshPushPermission().then(async () => {
+        await resyncClassRemindersFromStorageForUser(user.id);
+        await syncTrainingEngagementNotifications(user.id);
+      });
+    }, [user?.id, refreshPushPermission]),
+  );
+
+  const onTestLocalIn10s = async () => {
+    if (Platform.OS === 'web') return;
+    const r = await scheduleTestLocalNotificationInSeconds(10);
+    if (r.ok) {
+      Alert.alert(
+        'Teste agendado',
+        'Em ~10 segundos deve aparecer uma notificação. Com a app em primeiro plano também deve surgir o banner (iOS/Android recentes).',
+      );
+    } else if (r.reason === 'no-module') {
+      Alert.alert(
+        'Indisponível',
+        'Notificações nativas não estão disponíveis neste ambiente (ex.: Expo Go Android). Usa npx expo run:android ou um build de desenvolvimento.',
+      );
+    } else {
+      Alert.alert('Permissão necessária', 'Concede notificações à app nas definições do sistema.');
+    }
+  };
+
   const onRequestSystemPush = async () => {
     if (Platform.OS === 'web') return;
     await requestPushPermissionsAsync();
@@ -47,6 +79,8 @@ export default function ManageNotificationsScreen(): JSX.Element {
     if (token) {
       await syncExpoPushTokenToSupabase(user.id, token);
     }
+    await resyncClassRemindersFromStorageForUser(user.id);
+    await syncTrainingEngagementNotifications(user.id);
   };
 
   const pushStatusLabel =
@@ -78,10 +112,9 @@ export default function ManageNotificationsScreen(): JSX.Element {
             </View>
             {!isExpoRemotePushRuntimeSupported() ? (
               <Text style={[styles.hint, { color: tokens.colors.textMuted }]}>
-                No Expo Go para Android, o push remoto não está disponível (SDK 53+). Gera um development
-                build com{' '}
-                <Text style={{ fontWeight: '700' }}>npx expo run:android</Text> ou EAS Build para testar
-                notificações.
+                No Expo Go para Android, o módulo de notificações não está disponível (SDK 53+): push
+                remoto, permissões e lembretes locais. Usa um development build com{' '}
+                <Text style={{ fontWeight: '700' }}>npx expo run:android</Text> ou EAS Build.
               </Text>
             ) : (
               <Text style={[styles.hint, { color: tokens.colors.textMuted }]}>{pushStatusLabel}</Text>
@@ -107,6 +140,19 @@ export default function ManageNotificationsScreen(): JSX.Element {
               >
                 <Text style={[styles.secondaryBtnText, { color: tokens.colors.textStrong }]}>
                   Abrir definições do sistema
+                </Text>
+              </Pressable>
+            ) : null}
+            {__DEV__ && isExpoRemotePushRuntimeSupported() ? (
+              <Pressable
+                onPress={onTestLocalIn10s}
+                style={({ pressed }) => [
+                  styles.devTestBtn,
+                  { borderColor: tokens.colors.primary, opacity: pressed ? 0.88 : 1 },
+                ]}
+              >
+                <Text style={[styles.devTestBtnText, { color: tokens.colors.primary }]}>
+                  [Dev] Testar notificação local em 10s
                 </Text>
               </Pressable>
             ) : null}
@@ -168,6 +214,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   secondaryBtnText: { fontSize: 15, fontWeight: '600' },
+  devTestBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  devTestBtnText: { fontSize: 13, fontWeight: '700' },
   switchLabel: { fontSize: 14, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

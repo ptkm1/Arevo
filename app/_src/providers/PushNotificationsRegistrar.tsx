@@ -7,6 +7,7 @@ import {
   registerForExpoPushTokenAsync,
   syncExpoPushTokenToSupabase,
 } from '@/services/push/pushNotifications';
+import { appendNotificationToHistory } from '@/services/notifications/notificationHistory';
 
 function openNotificationDeepLink(router: ReturnType<typeof useRouter>, data: Record<string, unknown>) {
   const url = typeof data.url === 'string' ? data.url : undefined;
@@ -42,7 +43,8 @@ export function PushNotificationsRegistrar(): null {
     if (Platform.OS === 'web') return;
 
     let cancelled = false;
-    let sub: { remove: () => void } | undefined;
+    let subResponse: { remove: () => void } | undefined;
+    let subReceived: { remove: () => void } | undefined;
 
     (async () => {
       const Notifications = await loadNotificationsModule();
@@ -50,12 +52,19 @@ export function PushNotificationsRegistrar(): null {
 
       const last = await Notifications.getLastNotificationResponseAsync();
       if (!cancelled && last) {
+        void appendNotificationToHistory(last.notification);
         const data = last.notification.request.content.data as Record<string, unknown>;
         openNotificationDeepLink(router, data);
       }
       if (cancelled) return;
 
-      sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      subReceived = Notifications.addNotificationReceivedListener((notification) => {
+        void appendNotificationToHistory(notification);
+      });
+
+      subResponse = Notifications.addNotificationResponseReceivedListener((response) => {
+        // Histórico: não duplicar — `addNotificationReceivedListener` já regista a entrega;
+        // ao tocar, o mesmo payload voltaria a ser gravado com outro `date` nativo.
         const data = response.notification.request.content.data as Record<string, unknown>;
         openNotificationDeepLink(router, data);
       });
@@ -63,7 +72,8 @@ export function PushNotificationsRegistrar(): null {
 
     return () => {
       cancelled = true;
-      sub?.remove();
+      subResponse?.remove();
+      subReceived?.remove();
     };
   }, [router]);
 

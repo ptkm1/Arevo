@@ -32,12 +32,24 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
-        "UISupportedInterfaceOrientations~ipad": ["UIInterfaceOrientationPortrait"]
-      }
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortrait"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortrait"
+        ]
+      },
+      "bundleIdentifier": "com.arevo.app"
     },
     "android": {
       "package": "com.arevo.app",
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM"
+      ],
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -48,7 +60,8 @@
       "androidStatusBar": {
         "hidden": false,
         "translucent": false,
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#ffffff",
+        "barStyle": "dark-content"
       }
     },
     "web": {
@@ -61,16 +74,14 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#ffffff",
+          "icon": "./assets/notification-icon.png",
+          "color": "#1E3A8A",
           "defaultChannel": "default",
           "enableBackgroundRemoteNotifications": true
         }
       ]
     ],
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://u.expo.dev/e9d965d1-1804-4787-bb85-c1f9c78380a9"
     }
